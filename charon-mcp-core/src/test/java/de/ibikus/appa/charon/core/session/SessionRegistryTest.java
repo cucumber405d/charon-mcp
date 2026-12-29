@@ -9,9 +9,12 @@ import java.time.Instant;
 import org.junit.jupiter.api.Test;
 
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
 
 class SessionRegistryTest {
+
+	private static final ObjectNode NO_CAPABILITIES = JsonNodeFactory.instance.objectNode();
 
 	private static final JsonMapper MAPPER = JsonMapper.builder().build();
 
@@ -24,7 +27,7 @@ class SessionRegistryTest {
 
 	@Test
 	void useKeepsASessionAliveAndSilenceEndsIt() {
-		McpSession session = registry.create("v", null);
+		McpSession session = registry.create("v", null, NO_CAPABILITIES);
 		now = now.plus(Duration.ofMinutes(20));
 		assertThat(registry.find(session.id(), null)).contains(session);
 		now = now.plus(Duration.ofMinutes(20));
@@ -35,7 +38,7 @@ class SessionRegistryTest {
 
 	@Test
 	void sessionWithARunningRequestDoesNotExpire() {
-		McpSession session = registry.create("v", null);
+		McpSession session = registry.create("v", null, NO_CAPABILITIES);
 		session.begin(MAPPER.getNodeFactory().numberNode(1));
 		now = now.plus(Duration.ofHours(2));
 
@@ -45,7 +48,7 @@ class SessionRegistryTest {
 	@Test
 	void sessionBelongsToItsCaller() {
 		Principal alice = () -> "alice";
-		McpSession session = registry.create("v", alice);
+		McpSession session = registry.create("v", alice, NO_CAPABILITIES);
 
 		assertThat(registry.find(session.id(), alice)).contains(session);
 		assertThat(registry.find(session.id(), () -> "bob")).isEmpty();
@@ -54,10 +57,10 @@ class SessionRegistryTest {
 
 	@Test
 	void leastRecentlyUsedSessionMakesRoom() {
-		McpSession first = registry.create("v", null);
-		McpSession second = registry.create("v", null);
+		McpSession first = registry.create("v", null, NO_CAPABILITIES);
+		McpSession second = registry.create("v", null, NO_CAPABILITIES);
 		registry.find(first.id(), null);
-		registry.create("v", null);
+		registry.create("v", null, NO_CAPABILITIES);
 
 		assertThat(registry.find(first.id(), null)).isPresent();
 		assertThat(registry.find(second.id(), null)).isEmpty();
@@ -65,7 +68,7 @@ class SessionRegistryTest {
 
 	@Test
 	void removalCancelsRunningRequests() {
-		McpSession session = registry.create("v", null);
+		McpSession session = registry.create("v", null, NO_CAPABILITIES);
 		CancellationSource request = session.begin(MAPPER.getNodeFactory().numberNode(1)).orElseThrow();
 		registry.remove(session);
 
@@ -75,7 +78,7 @@ class SessionRegistryTest {
 
 	@Test
 	void broadcastWaitsForTheStreamAndIsNotRepeated() throws Exception {
-		McpSession session = registry.create("v", null);
+		McpSession session = registry.create("v", null, NO_CAPABILITIES);
 		registry.broadcast(message("too early"));
 		session.markInitialized();
 		registry.broadcast(message("changed"));
@@ -88,7 +91,7 @@ class SessionRegistryTest {
 
 	@Test
 	void newStreamReplacesTheOldOne() throws Exception {
-		McpSession session = registry.create("v", null);
+		McpSession session = registry.create("v", null, NO_CAPABILITIES);
 		session.markInitialized();
 		int old = session.openStream();
 		int current = session.openStream();
@@ -103,7 +106,7 @@ class SessionRegistryTest {
 
 	@Test
 	void sameRequestIdCannotRunTwice() {
-		McpSession session = registry.create("v", null);
+		McpSession session = registry.create("v", null, NO_CAPABILITIES);
 		var id = MAPPER.getNodeFactory().stringNode("1");
 		assertThat(session.begin(id)).isPresent();
 		assertThat(session.begin(id)).isEmpty();

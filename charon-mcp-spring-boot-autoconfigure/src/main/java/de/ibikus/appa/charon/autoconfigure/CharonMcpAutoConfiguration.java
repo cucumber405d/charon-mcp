@@ -21,6 +21,7 @@ import de.ibikus.appa.charon.api.prompt.PromptProvider;
 import de.ibikus.appa.charon.api.resource.ResourceChangeListener;
 import de.ibikus.appa.charon.api.resource.ResourceProvider;
 import de.ibikus.appa.charon.api.tool.McpTool;
+import de.ibikus.appa.charon.core.approval.ApprovalInterceptor;
 import de.ibikus.appa.charon.core.handler.CompleteHandler;
 import de.ibikus.appa.charon.core.handler.DiscoverHandler;
 import de.ibikus.appa.charon.core.handler.InitializeHandler;
@@ -207,6 +208,14 @@ public class CharonMcpAutoConfiguration {
 	@Order(300)
 	ToolInterceptor toolScopes() {
 		return new ScopeInterceptor();
+	}
+
+	/** Innermost, so that nobody is asked about a call that would be refused. */
+	@Bean
+	@Order(400)
+	ToolInterceptor toolApproval(ToolRegistry registry, ToolPolicyProperties policy) {
+		return new ApprovalInterceptor(registry, policy.approval()::requiredFor, policy.approval().timeout(),
+				InstantSource.system());
 	}
 
 	/** Without the security module every caller may do everything. */

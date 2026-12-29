@@ -24,6 +24,12 @@ final class McpClients {
 		return McpClient.sync(transport.build()).requestTimeout(Duration.ofSeconds(10));
 	}
 
+	/** A client whose user agrees to everything. */
+	static McpClient.SyncSpec approving(CharonProcess server) {
+		return sdk(server, null).capabilities(McpSchema.ClientCapabilities.builder().elicitation().build())
+				.elicitation(_ -> McpSchema.ElicitResult.builder(McpSchema.ElicitResult.Action.ACCEPT).content(Map.of()).build());
+	}
+
 	static McpSchema.CallToolResult call(McpSyncClient client, String tool, Map<String, Object> arguments) {
 		return client.callTool(McpSchema.CallToolRequest.builder(tool).arguments(arguments).build());
 	}

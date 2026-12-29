@@ -1,7 +1,14 @@
 package de.ibikus.appa.charon.core.rpc;
 
 import java.security.Principal;
+import java.time.Duration;
 import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 import de.ibikus.appa.charon.api.caller.Caller;
 import de.ibikus.appa.charon.api.tool.LogLevel;
@@ -11,6 +18,7 @@ import de.ibikus.appa.charon.core.session.CancellationSource;
 import de.ibikus.appa.charon.core.session.McpSession;
 import de.ibikus.appa.charon.core.session.MessageSink;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
 
 /** What is known about a message besides its content: the caller, its revision and the way back to the client. */
@@ -28,9 +36,10 @@ public final class RequestContext implements ToolContext {
 	private final JsonNode requestId;
 	private final ProgressReporter progress;
 	private final CancellationSource cancellation;
+	private final ClientInput input;
 
 	private RequestContext(Caller caller, McpSession session, RequestMeta meta, MessageSink sink, JsonNode requestId,
-			ProgressReporter progress, CancellationSource cancellation) {
+			ProgressReporter progress, CancellationSource cancellation, ClientInput input) {
 		this.caller = caller;
 		this.session = session;
 		this.meta = meta;
@@ -38,6 +47,7 @@ public final class RequestContext implements ToolContext {
 		this.requestId = requestId;
 		this.progress = progress;
 		this.cancellation = cancellation;
+		this.input = input;
 	}
 
 	/**
@@ -46,7 +56,8 @@ public final class RequestContext implements ToolContext {
 	 * @param session {@code null} for {@code initialize}
 	 */
 	public static RequestContext of(Caller caller, McpSession session, MessageSink sink) {
-		return new RequestContext(caller, session, null, sink, null, NO_PROGRESS, new CancellationSource());
+		return new RequestContext(caller, session, null, sink, null, NO_PROGRESS, new CancellationSource(),
+				null);
 	}
 
 	/**
@@ -57,7 +68,7 @@ public final class RequestContext implements ToolContext {
 	 */
 	public static RequestContext modern(Caller caller, RequestMeta meta, MessageSink sink,
 			CancellationSource cancellation) {
-		return new RequestContext(caller, null, meta, sink, null, NO_PROGRESS, cancellation);
+		return new RequestContext(caller, null, meta, sink, null, NO_PROGRESS, cancellation, null);
 	}
 
 	/** Without authentication and session. */
@@ -68,7 +79,53 @@ public final class RequestContext implements ToolContext {
 	/** @param progressToken {@code null} if the client wants no progress */
 	RequestContext forRequest(JsonNode id, JsonNode progressToken, CancellationSource source) {
 		return new RequestContext(caller, session, meta, sink, id,
-				progressToken == null ? progress : new ProgressNotifier(progressToken, sink), source);
+				progressToken == null ? progress : new ProgressNotifier(progressToken, sink), source, input);
+	}
+
+	/** The same request with the answers of the client. */
+	public RequestContext withInput(ClientInput newInput) {
+		return new RequestContext(caller, session, meta, sink, requestId, progress, cancellation, newInput);
+	}
+
+	/** What the client has added to a repeated call; only in the modern era. */
+	public Optional<ClientInput> input() {
+		return era() == Era.MODERN ? Optional.ofNullable(input) : Optional.empty();
+	}
+
+	/** What the client can do, as it has declared it with this request or at the start of the session. */
+	public ObjectNode clientCapabilities() {
+		if (meta != null) {
+			return meta.clientCapabilities();
+		}
+		return session == null ? JsonNodeFactory.instance.objectNode() : session.clientCapabilities();
+	}
+
+	/**
+	 * Legacy era: sends a request to the client on the stream of the current one and waits for the response.
+	 *
+	 * @return the result; empty if the client has answered with an error or not in time, or has cancelled the call
+	 */
+	public Optional<JsonNode> ask(String method, ObjectNode params, Duration timeout) {
+		if (session == null || !reachesClient()) {
+			throw new IllegalStateException("The client cannot receive requests");
+		}
+		JsonNode id = JsonNodeFactory.instance.stringNode(UUID.randomUUID().toString());
+		CompletableFuture<ObjectNode> response = session.expectResponse(id);
+		cancellation.onCancel(() -> response.cancel(false));
+		try {
+			sink.send(JsonRpcMessages.request(id, method, params));
+			return Optional.ofNullable(response.get(timeout.toNanos(), TimeUnit.NANOSECONDS).get("result"));
+		} catch (TimeoutException | CancellationException e) {
+			sink.send(JsonRpcMessages.cancelled(id));
+			return Optional.empty();
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+			return Optional.empty();
+		} catch (ExecutionException e) {
+			throw new IllegalStateException(e);
+		} finally {
+			session.forgetResponse(id);
+		}
 	}
 
 	public Era era() {

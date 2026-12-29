@@ -85,7 +85,7 @@ an `ArgumentResolver` derives additional template variables for the YAML prompts
 3. `ToolRegistry` looks the tool up and applies the policy (`mcp.tools.allowed`, `mcp.tools.denied`); an unknown or
    denied tool is a protocol error `-32602`.
 4. `ToolInvoker` sends the call through the `ToolInterceptor` beans in their order: observation (metric and span
-   `mcp.tool.call`), audit (one line in the log `charon.audit`: tool, risk, caller, outcome, no arguments), scopes. Observation
+   `mcp.tool.call`), audit (one line in the log `charon.audit`: tool, risk, caller, outcome, no arguments), scopes, approval. Observation
    and audit come first, so that refused calls are recorded too. An application adds its own interceptor as a bean
    with `@Order`.
 5. The innermost step validates the arguments against the input schema and binds them to the input record.
@@ -94,6 +94,26 @@ an `ArgumentResolver` derives additional template variables for the YAML prompts
 
 Notifications and responses of the client get `202` without a body. A request method sent without `id` is not
 executed.
+
+## Approval by a person
+
+`ApprovalInterceptor` stops a tool whose risk is in `mcp.tools.approval.risks` (default `DESTRUCTIVE`) or whose name is in
+`mcp.tools.approval.tools` until the user of the client has agreed. It comes after the scopes and skips calls whose arguments
+do not fit the schema, so that nobody is asked in vain.
+
+| | Legacy | Modern |
+|---|---|---|
+| The question | the request `elicitation/create` on the event stream of the call, which waits | the result `input_required`; the call ends |
+| The answer | a response in a `POST` of the same session | the same call again with `inputResponses` and `requestState` |
+| The client cannot ask | result with `isError` | error `-32021`, status `400` |
+
+- `requestState` is a random key to an entry in the memory of the server (`PendingApprovals`): caller, tool, digest of the
+  arguments, end of validity. It works once, for the same call of the same caller, within `mcp.tools.approval.timeout`.
+- The question shows all arguments as JSON, invisible characters as codes: they come from the model, and a text it has
+  read may have dictated them.
+- The answer comes from the client. This protects against mistakes of a model, not against a client that agrees without
+  asking; what a caller may do at all is decided by the scopes.
+- Every answer is a line in `charon.audit`: `approval tool=… caller=… answer=accept|decline|cancel|none|impossible|invalid`.
 
 ## Two eras of the protocol
 
@@ -108,6 +128,7 @@ Revision 2026-07-28 has no sessions: every request carries its revision and the 
 | Introduction | `initialize` | `server/discover`, optional |
 | Only here | `ping`, `logging/setLevel`, `resources/subscribe`, `resources/unsubscribe`, `GET`, `DELETE` | `subscriptions/listen` |
 | Results | as the handler returns them | `McpDispatcher` adds `resultType`, `serverInfo` and, for `cacheTtl()`, `ttlMs` and `cacheScope` |
+| Questions to the user | request of the server during the call | result `input_required` |
 | Missing resource | `-32002` | `-32602` |
 
 A handler works for both unless it overrides `McpMethodHandler.supports(Era)`. Tools, resources and prompts do not know the
@@ -196,7 +217,7 @@ users.
 ## Database
 
 Clients see only the schemas in `charon.capabilities.db.schemas`, and of these only what the role of the server may read.
-Three lines of defence stand between a statement of a client and the data. Masking depends on the first; writing is stopped
+Three lines of defence stand between a query of a client and the data. Masking depends on the first; writing is stopped
 by each of them:
 
 1. **`SqlGuard`** parses the statement (JSqlParser) and refuses everything that is not one `SELECT` made of known elements,
@@ -212,6 +233,12 @@ by each of them:
 expression, an alias or a whole row, and cannot be guessed by comparing. The price: nobody can filter or join by them.
 Which columns are personal data is decided by the YAML catalog, otherwise by the name of the column
 (`pii-pattern`). A column of a view or of type JSON with a harmless name must be marked in the catalog.
+
+**Writing.** `db.execute` exists only with `charon.capabilities.db.write.enabled`. It is `DESTRUCTIVE`, so a person has to
+approve it, and needs the scope `db:write`. `DatabaseWriter` has connections of its own with a second role; the one
+for queries stays read-only. The guard allows one `INSERT`, `UPDATE` or `DELETE` with the same elements and functions as
+in a query, without `RETURNING`, `ON CONFLICT` and `USING`. The changed table cannot be replaced by a subquery, therefore the
+statement may set its personal data, but not read or compare it. More than `max-rows` changed rows undo the statement.
 
 **Catalog.** `EnrichmentStep` beans add knowledge one after the other; a new source is a new bean:
 
@@ -250,7 +277,8 @@ The last chain has no matcher and therefore must come last; a regression test (`
 |---|---|
 | `mcp` | The connection; tools without a scope of their own, such as `ping` |
 | `files:read` | `fs.list`, `fs.stat`, `fs.read`, `fs.search`, `charon-fs://…` including subscriptions, file contents in prompts, path completion |
-| `db:read` | All `db.*` tools and prompts, `db://…`, completion of table names |
+| `db:write` | `db.execute` |
+| `db:read` | All other `db.*` tools and prompts, `db://…`, completion of table names |
 | `files:write` | `fs.create`, `fs.write`, `fs.move`, `fs.delete` |
 
 - Mode `none` has no scopes: every caller may do everything. API keys have all scopes, or those in
@@ -285,17 +313,19 @@ first start and readable only by its owner. Several instances may share it. To r
   user logs in again. There is one registered client and no dynamic client registration.
 - All API keys share one identity (`api-key`) and one set of scopes.
 - The parameter `resource` (RFC 8707) is accepted but not evaluated: every access token is for `/mcp`.
-- Streams cannot be resumed with `Last-Event-ID`; the server sends no requests to the client (elicitation, sampling).
+- Streams cannot be resumed with `Last-Event-ID`. The only request of the server to the client is the question for approval.
+- Questions for approval that are open during a restart, or that reach another instance, must be asked again.
+- `SqlGuard` checks a statement for `db.execute` only after the approval; a refused one was approved in vain.
+- A unique constraint tells whether a value exists: `db.execute` can find out that somebody has a certain mail address.
 - A session has at most 1000 subscriptions. Clients are told about every change of a resource list, but not which entry changed.
 - The file watcher sees only what the operating system reports; network drives often report nothing.
 - Sessions are not shared between instances of the server.
 - `resources/list` shows at most 1000 files; `fs.list` and `fs.search` find the others.
 - One database per server; foreign tables and functions of extensions follow the same rules as everything else: not on the
   list, not allowed.
-- Risk levels are declared per tool but do not trigger an approval step yet.
 
 ## Target picture
 
-The planned extensions (PostgreSQL, mail and Telegram connectors, audit log, human-in-the-loop approval, container
+The planned extensions (mail and Telegram connectors, audit log, approval from the phone, container
 and Kubernetes deployment) are listed in the [README](../README.md#roadmap) and described in
 [`projektbeschreibung-de.pdf`](projektbeschreibung-de.pdf).

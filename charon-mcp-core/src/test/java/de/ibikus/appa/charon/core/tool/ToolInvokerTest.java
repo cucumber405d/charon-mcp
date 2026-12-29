@@ -32,8 +32,8 @@ class ToolInvokerTest {
 	private static CallToolResult invoke(String arguments, BiFunction<Input, ToolContext, ToolResult<Output>> body) {
 		ToolRegistry registry = new ToolRegistry(List.of(TestTools.tool("t.echo", body)), name -> true,
 				new JsonSchemaGenerator());
-		return new ToolInvoker(registry, MAPPER, List.of()).invoke("t.echo", (ObjectNode) MAPPER.readTree(arguments),
-				RequestContext.anonymous());
+		return (CallToolResult) new ToolInvoker(registry, MAPPER, List.of()).invoke("t.echo",
+				(ObjectNode) MAPPER.readTree(arguments), RequestContext.anonymous());
 	}
 
 	private static String text(CallToolResult result) {
@@ -109,12 +109,12 @@ class ToolInvokerTest {
 				name -> true, new JsonSchemaGenerator());
 		ToolInvoker invoker = new ToolInvoker(registry, MAPPER, List.of());
 
-		CallToolResult result = invoker.invoke("t.amount", MAPPER.createObjectNode().put("value", 99999999999L),
+		CallToolResult result = (CallToolResult) invoker.invoke("t.amount", MAPPER.createObjectNode().put("value", 99999999999L),
 				RequestContext.anonymous());
 		assertThat(result.isError()).isTrue();
 		assertThat(text(result)).contains("Invalid arguments");
 
-		CallToolResult valid = invoker.invoke("t.amount", MAPPER.createObjectNode().put("value", 1),
+		CallToolResult valid = (CallToolResult) invoker.invoke("t.amount", MAPPER.createObjectNode().put("value", 1),
 				RequestContext.anonymous());
 		assertThat(valid.isError()).isFalse();
 		assertThat(valid.structuredContent()).isNull();

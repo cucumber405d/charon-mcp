@@ -65,6 +65,10 @@ All settings are in `charon-server/src/main/resources/application.yml`; the impo
 | `MCP_DB_USER`, `MCP_DB_PASSWORD` | `charon_reader`, — | A role that has only the right to read |
 | `MCP_DB_SCHEMAS` | `public` | Released schemas, comma-separated |
 | `MCP_DB_CATALOG_DIR` | — | Directory with YAML files that explain the tables and mark personal data |
+| `MCP_DB_WRITE_ENABLED` | `false` | `true` adds the tool `db.execute` |
+| `MCP_DB_WRITE_USER`, `MCP_DB_WRITE_PASSWORD` | — | A second role, which may change the tables meant for it |
+| `MCP_APPROVAL_RISKS` | `DESTRUCTIVE` | Tools with these risk levels run only after the user of the client has agreed; `DESTRUCTIVE,WRITE` asks before every change, empty never |
+| `MCP_APPROVAL_TOOLS` | — | Further tools that need approval, e.g. `fs.write` |
 | `MCP_AUTH_MODE` | `none` | `none`, `api-key` or `oauth` |
 | `MCP_API_KEY` | — | Single API key (mode `api-key`) |
 | `MCP_API_KEYS` | — | Several API keys, comma-separated (mode `api-key`) |
@@ -82,6 +86,12 @@ java -jar charon-server/target/charon-server-0.3.0-SNAPSHOT.jar
 ```
 
 Sessions end after 30 minutes without use (`mcp.http.session-timeout`); the client then gets `404` and initializes again.
+
+### Approval
+
+`fs.delete` and `db.execute` run only after the user of the client has agreed. The client must support *elicitation* for
+that; one that does not cannot use these tools. If yours asks before every tool call on its own, you can switch
+the question of the server off with `MCP_APPROVAL_RISKS=`. The answers are in the log `charon.audit`.
 
 ### Files
 
@@ -121,6 +131,11 @@ describe the tables in a file like `demo/workshop/catalog/workshop.yaml`. Mark e
 `pii: true`; without a mark only the name of the column decides. Run `ANALYZE` once, so that
 the catalog has statistics. More limits are in `application.yml` under
 `charon.capabilities.db`.
+
+`db.execute` runs one `INSERT`, `UPDATE` or `DELETE` that the user has approved. It is off by default and needs a second role;
+give it only the tables a model may change (`demo/workshop/migrations/V5__writer.sql`). In the demo:
+`MCP_DB_WRITE_ENABLED=true MCP_DB_WRITE_USER=charon_writer MCP_DB_WRITE_PASSWORD=charon-demo`. A statement that changes more
+than 100 rows (`charon.capabilities.db.write.max-rows`) is undone.
 
 Verbose logging of Charon (method, id and session of each request), routing, content negotiation and security:
 

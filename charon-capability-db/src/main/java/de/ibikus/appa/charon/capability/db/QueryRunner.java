@@ -33,14 +33,7 @@ final class QueryRunner {
 
 	static Result run(Connection connection, String sql, List<String> parameters, int maxRows,
 			CancellationToken cancellation) throws SQLException {
-		try (PreparedStatement statement = connection.prepareStatement(sql)) {
-			if (statement.getParameterMetaData().getParameterCount() != parameters.size()) {
-				throw new DbException("The number of parameters does not match the number of ? in the statement");
-			}
-			for (int i = 0; i < parameters.size(); i++) {
-				// The type is left to the database, which knows what the value is compared with
-				statement.setObject(i + 1, parameters.get(i), Types.OTHER);
-			}
+		try (PreparedStatement statement = prepare(connection, sql, parameters)) {
 			statement.setMaxRows(maxRows + 1);
 			cancellation.onCancel(() -> cancel(statement));
 			try (ResultSet rows = statement.executeQuery()) {
@@ -48,6 +41,37 @@ final class QueryRunner {
 			} finally {
 				cancellation.throwIfCancelled();
 			}
+		}
+	}
+
+	/** @return the number of changed rows */
+	static long update(Connection connection, String sql, List<String> parameters, CancellationToken cancellation)
+			throws SQLException {
+		try (PreparedStatement statement = prepare(connection, sql, parameters)) {
+			cancellation.onCancel(() -> cancel(statement));
+			try {
+				return statement.executeLargeUpdate();
+			} finally {
+				cancellation.throwIfCancelled();
+			}
+		}
+	}
+
+	private static PreparedStatement prepare(Connection connection, String sql, List<String> parameters)
+			throws SQLException {
+		PreparedStatement statement = connection.prepareStatement(sql);
+		try {
+			if (statement.getParameterMetaData().getParameterCount() != parameters.size()) {
+				throw new DbException("The number of parameters does not match the number of ? in the statement");
+			}
+			for (int i = 0; i < parameters.size(); i++) {
+				// The type is left to the database, which knows what the value is compared with
+				statement.setObject(i + 1, parameters.get(i), Types.OTHER);
+			}
+			return statement;
+		} catch (SQLException | RuntimeException e) {
+			statement.close();
+			throw e;
 		}
 	}
 

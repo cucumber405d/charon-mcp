@@ -91,6 +91,14 @@ mcp:
       - db.query
       - db.explain
       - db.sample_rows
+      - db.execute
+    # Runs only after the user of the client has agreed (elicitation)
+    approval:
+      # risk levels, READ, WRITE or DESTRUCTIVE; empty = nobody is asked
+      risks: ${MCP_APPROVAL_RISKS:DESTRUCTIVE}
+      # further tools, for example fs.write
+      tools: ${MCP_APPROVAL_TOOLS:}
+      timeout: 5m
 
 charon:
   capabilities:
@@ -119,3 +127,10 @@ charon:
       samples: 3
       max-rows: 200
       statement-timeout: 10s
+      # The tool db.execute; the user of the client must approve every call
+      write:
+        enabled: ${MCP_DB_WRITE_ENABLED:false}
+        # A second role that may change exactly the tables meant for it
+        username: ${MCP_DB_WRITE_USER:}
+        password: ${MCP_DB_WRITE_PASSWORD:}
+        max-rows: 100

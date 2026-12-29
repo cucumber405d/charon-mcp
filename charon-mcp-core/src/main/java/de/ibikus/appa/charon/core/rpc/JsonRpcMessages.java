@@ -38,6 +38,19 @@ public final class JsonRpcMessages {
 		return envelope;
 	}
 
+	static ObjectNode request(JsonNode id, String method, ObjectNode params) {
+		ObjectNode message = notification(method, params);
+		message.set("id", id);
+		return message;
+	}
+
+	/** The server no longer waits for the response to its request. */
+	static ObjectNode cancelled(JsonNode requestId) {
+		ObjectNode params = MAPPER.createObjectNode();
+		params.set("requestId", requestId);
+		return notification("notifications/cancelled", params);
+	}
+
 	/** @param params {@code null} if the notification has none */
 	private static ObjectNode notification(String method, ObjectNode params) {
 		ObjectNode message = MAPPER.createObjectNode().put("jsonrpc", "2.0").put("method", method);

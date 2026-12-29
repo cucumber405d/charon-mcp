@@ -27,10 +27,10 @@ platform.
   `fs.create`, `fs.write`, `fs.move`, `fs.delete`; several released directories, read-only or writable; protection
   against path traversal and symbolic links pointing outside, allow-list of file extensions, size limit
 - Files as resources `charon-fs://…`, text or binary; clients can subscribe and are told about changes
-- Read-only access to PostgreSQL (`charon-capability-db`, off by default): `db.list_schemas`, `db.list_tables`,
+- Access to PostgreSQL (`charon-capability-db`, off by default): `db.list_schemas`, `db.list_tables`,
   `db.describe_table`, `db.search_catalog`, `db.query`, `db.explain`, `db.sample_rows`; queries are parsed and checked against allow-lists,
   personal data is masked before the query sees it, the tables are
-  resources `db://…`
+  resources `db://…`. `db.execute` changes data; it has a switch, a role and a scope of its own
 - DB enrichment: a catalog combines structure, statistics, join conditions and masked samples from the database with the
   meaning from YAML files; the prompt `db.text_to_sql` gives it to the model together with the question
 - Tool failures come back as results with `isError: true` and a message the model can act on; server paths and
@@ -41,6 +41,8 @@ platform.
   engine registers it without changes to the server
 - Cursor pagination for all list methods
 - Tool policy: allow-list; every tool declares a risk level
+- Human in the loop: a destructive tool such as `fs.delete` or `db.execute` runs only after the user of the client has
+  agreed to this very call; works in both generations of the protocol
 - Prompt templates in YAML; arguments converted and validated against JSON Schema, then rendered (`docs/prompts`)
 - Three security modes: `none`, `api-key`, `oauth` (built-in OAuth 2.1 authorization server with PKCE, consent
   page and a signing key that survives restarts)
@@ -54,7 +56,6 @@ platform.
 
 ## Roadmap
 
-- Use the risk levels: human-in-the-loop approval for writing and destructive tools
 - Drafts of table descriptions by a local language model, for review by a person
 - Mail connector (IMAP/SMTP): search and summarise mail, drafts, sending only after confirmation
 - Telegram connector: messages, notifications, human-in-the-loop approval from the phone

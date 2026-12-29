@@ -1,5 +1,6 @@
 package de.ibikus.appa.charon.core.handler;
 
+import de.ibikus.appa.charon.core.rpc.ClientInput;
 import de.ibikus.appa.charon.core.rpc.McpMethodHandler;
 import de.ibikus.appa.charon.core.rpc.Params;
 import de.ibikus.appa.charon.core.rpc.RequestContext;
@@ -22,6 +23,7 @@ public final class ToolsCallHandler implements McpMethodHandler {
 
 	@Override
 	public Object handle(ObjectNode params, RequestContext context) {
-		return invoker.invoke(Params.requiredString(params, "name"), Params.optionalObject(params, "arguments"), context);
+		return invoker.invoke(Params.requiredString(params, "name"), Params.optionalObject(params, "arguments"),
+				context.withInput(ClientInput.of(params)));
 	}
 }

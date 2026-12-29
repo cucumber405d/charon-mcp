@@ -68,6 +68,11 @@ public final class ToolRegistry {
 		return tool;
 	}
 
+	/** Whether the arguments fit the schema of a known tool; if not, the call will fail without running the tool. */
+	public boolean accepts(String name, ObjectNode arguments) {
+		return JsonSchemas.violations(require(name).inputSchema(), arguments).isEmpty();
+	}
+
 	private static <I, O> RegisteredTool<I, O> register(McpTool<I, O> tool, JsonSchemaGenerator schemas) {
 		ToolDescriptor descriptor = tool.descriptor();
 		ObjectNode input = schemas.inputSchema(tool.inputType());
