@@ -31,7 +31,9 @@ final class McpTestClient {
 	private static final McpSchema SCHEMA = McpSchema.V2025_11_25;
 	private static final Map<String, String> NOTIFICATIONS = Map.of("notifications/progress", "ProgressNotification",
 			"notifications/message", "LoggingMessageNotification", "notifications/prompts/list_changed",
-			"PromptListChangedNotification");
+			"PromptListChangedNotification",
+			"notifications/resources/list_changed", "ResourceListChangedNotification", "notifications/resources/updated",
+			"ResourceUpdatedNotification");
 
 	record Reply(int status, String contentType, String session, List<JsonNode> messages) {
 

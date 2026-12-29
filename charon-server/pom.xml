@@ -25,6 +25,12 @@
 			<artifactId>charon-mcp-spring-boot-starter</artifactId>
 		</dependency>
 
+		<!-- Capabilities -->
+		<dependency>
+			<groupId>de.ibikus.appa.charon</groupId>
+			<artifactId>charon-capability-fs</artifactId>
+		</dependency>
+
 		<!-- Prompts from YAML files -->
 		<dependency>
 			<groupId>tools.jackson.dataformat</groupId>

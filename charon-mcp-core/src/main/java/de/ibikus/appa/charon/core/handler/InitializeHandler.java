@@ -51,7 +51,8 @@ public final class InitializeHandler implements McpMethodHandler {
 		capabilities.put("logging", Map.of());
 		capabilities.put("tools", Map.of());
 		if (!resources.isEmpty()) {
-			capabilities.put("resources", Map.of());
+			capabilities.put("resources",
+					resources.reportsChanges() ? Map.of("subscribe", true, "listChanged", true) : Map.of());
 		}
 		if (!prompts.isEmpty()) {
 			capabilities.put("prompts", Map.of("listChanged", true));

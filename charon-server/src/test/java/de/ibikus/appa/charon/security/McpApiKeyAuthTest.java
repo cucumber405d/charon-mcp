@@ -45,8 +45,8 @@ class McpApiKeyAuthTest {
 
 	@DynamicPropertySource
 	static void props(DynamicPropertyRegistry registry) {
-		registry.add("mcp.sandbox.prompts.dir", () -> promptsDir.toString());
-		registry.add("mcp.sandbox.root", () -> promptsDir.toString());
+		registry.add("mcp.prompts.dir", () -> promptsDir.toString());
+		registry.add("charon.capabilities.fs.roots.sandbox.path", () -> promptsDir.toString());
 	}
 
 	@Test
@@ -80,9 +80,9 @@ class McpApiKeyAuthTest {
 	void aKeyWithoutTheScopeIsRefusedWithAChallenge() throws Exception {
 		McpAuthTestCalls calls = new McpAuthTestCalls(mvc, "test-key");
 
-		calls.tool("fs.list_files", "{\"path\":\".\"}").andExpect(status().isOk())
+		calls.tool("fs.list", "{\"path\":\"sandbox\"}").andExpect(status().isOk())
 				.andExpect(jsonPath("$.result.isError").value(false));
-		calls.tool("fs.create_file", "{\"path\":\"a.txt\",\"content\":\"x\"}").andExpect(status().isForbidden())
+		calls.tool("fs.create", "{\"path\":\"sandbox/a.txt\",\"content\":\"x\"}").andExpect(status().isForbidden())
 				.andExpect(header().string("WWW-Authenticate", "Bearer error=\"insufficient_scope\", scope=\"files:write\""))
 				.andExpect(jsonPath("$.error.code").value(-32003));
 	}

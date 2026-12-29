@@ -6,10 +6,10 @@ inputSchema:
   properties:
     path:
       type: string
-      description: "Path to the file, relative to the sandbox root"
+      description: "Path of the file, starting with the name of a root, e.g. sandbox/docs/cv.md"
     uri:
       type: string
-      description: "MCP resource URI (e.g. mcp://fs/...)."
+      description: "MCP resource URI (e.g. charon-fs://sandbox/docs/cv.md)."
     maxBullets:
       type: integer
       minimum: 1

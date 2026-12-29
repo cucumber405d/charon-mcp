@@ -51,9 +51,44 @@ curl -sS -X POST http://localhost:8080/mcp \
     "method": "prompts/get",
     "params": {
       "name": "fs.first_lines",
-      "arguments": { "path": "docs/prompts/sample.txt", "lines": "5" }
+      "arguments": { "path": "sandbox/hello.txt", "lines": "5" }
     }
   }'
+```
+
+4) tools/call: search the files
+
+```bash
+curl -sS -X POST http://localhost:8080/mcp \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -H "Mcp-Session-Id: $SID" \
+  -d '{
+    "jsonrpc": "2.0",
+    "id": 4,
+    "method": "tools/call",
+    "params": {
+      "name": "fs.search",
+      "arguments": { "path": "sandbox", "glob": "**/*.txt", "text": "charon" }
+    }
+  }'
+```
+
+5) resources/subscribe: messages about changes arrive on the event stream of the session
+
+```bash
+curl -sS -X POST http://localhost:8080/mcp \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -H "Mcp-Session-Id: $SID" \
+  -d '{
+    "jsonrpc": "2.0",
+    "id": 5,
+    "method": "resources/subscribe",
+    "params": { "uri": "charon-fs://sandbox/hello.txt" }
+  }'
+
+curl -sSN http://localhost:8080/mcp -H "Accept: text/event-stream" -H "Mcp-Session-Id: $SID"
 ```
 
 These examples assume the server runs on `http://localhost:8080` and that the prompt definitions exist (for example in `docs/prompts/`).

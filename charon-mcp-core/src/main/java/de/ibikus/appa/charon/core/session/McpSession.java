@@ -22,6 +22,7 @@ import tools.jackson.databind.node.ObjectNode;
 public final class McpSession {
 
 	private static final int OUTBOX_LIMIT = 100;
+	private static final int SUBSCRIPTION_LIMIT = 1000;
 
 	private final String id;
 	private final String protocolVersion;
@@ -29,6 +30,8 @@ public final class McpSession {
 
 	private final Map<JsonNode, CancellationSource> running = new HashMap<>();
 	private final Queue<ObjectNode> outbox = new ArrayDeque<>();
+	/** Canonical URI to the URI the client uses. */
+	private final Map<String, String> subscriptions = new HashMap<>();
 	private LogLevel logLevel = LogLevel.INFO;
 	private boolean initialized;
 	private boolean closed;
@@ -86,6 +89,27 @@ public final class McpSession {
 		if (source != null) {
 			source.cancel();
 		}
+	}
+
+	/**
+	 * @param canonicalUri URI under which the server reports changes
+	 * @param uri          URI as written by the client, used in the notifications
+	 * @return {@code false} if the session has too many subscriptions
+	 */
+	public synchronized boolean subscribe(String canonicalUri, String uri) {
+		if (subscriptions.size() >= SUBSCRIPTION_LIMIT && !subscriptions.containsKey(canonicalUri)) {
+			return false;
+		}
+		subscriptions.put(canonicalUri, uri);
+		return true;
+	}
+
+	public synchronized void unsubscribe(String canonicalUri) {
+		subscriptions.remove(canonicalUri);
+	}
+
+	synchronized Optional<String> subscription(String canonicalUri) {
+		return Optional.ofNullable(subscriptions.get(canonicalUri));
 	}
 
 	synchronized boolean isBusy() {

@@ -23,7 +23,7 @@ Feature: JSON-RPC messages
 
   Scenario: Lists are delivered in pages
     When the client reads all pages of "tools/list"
-    Then the names include "fs.read_file" and are unique
+    Then the names include "fs.read" and are unique
 
   Scenario: An invalid cursor is refused
     When the client requests "tools/list" with:

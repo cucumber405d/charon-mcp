@@ -39,14 +39,14 @@ class OAuthIT {
 
 			assertThatThrownBy(() -> connect(server, token(token, "id_token"))).isNotNull();
 			try (McpSyncClient client = connect(server, token(token, "access_token"))) {
-				assertThat(McpClients.text(McpClients.call(client, "fs.read_file", Map.of("path", "hello.txt"))))
+				assertThat(McpClients.text(McpClients.call(client, "fs.read", Map.of("path", "sandbox/hello.txt"))))
 						.contains("hello oauth");
-				assertThatThrownBy(() -> McpClients.call(client, "fs.delete_file", Map.of("path", "hello.txt")))
+				assertThatThrownBy(() -> McpClients.call(client, "fs.delete", Map.of("path", "sandbox/hello.txt")))
 						.isNotNull();
 			}
 			assertThat(directory.resolve("data/sandbox/hello.txt")).exists();
-			assertThat(server.output()).contains("tool=fs.read_file risk=READ caller=dante outcome=ok",
-					"tool=fs.delete_file risk=DESTRUCTIVE caller=dante outcome=denied");
+			assertThat(server.output()).contains("tool=fs.read risk=READ caller=dante outcome=ok",
+					"tool=fs.delete risk=DESTRUCTIVE caller=dante outcome=denied");
 		}
 
 		try (CharonProcess restarted = CharonProcess.start(port, directory, ARGUMENTS);

@@ -41,6 +41,7 @@
 		<module>charon-mcp-security</module>
 		<module>charon-mcp-spring-boot-autoconfigure</module>
 		<module>charon-mcp-spring-boot-starter</module>
+		<module>charon-capability-fs</module>
 		<module>charon-server</module>
 		<module>charon-e2e</module>
 	</modules>
@@ -78,6 +79,11 @@
 			<dependency>
 				<groupId>de.ibikus.appa.charon</groupId>
 				<artifactId>charon-mcp-transport-http</artifactId>
+				<version>${project.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>de.ibikus.appa.charon</groupId>
+				<artifactId>charon-capability-fs</artifactId>
 				<version>${project.version}</version>
 			</dependency>
 			<dependency>

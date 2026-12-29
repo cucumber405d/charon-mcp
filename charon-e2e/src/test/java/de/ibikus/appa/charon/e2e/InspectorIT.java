@@ -32,7 +32,7 @@ class InspectorIT {
 		try (CharonProcess server = CharonProcess.start(directory, "--mcp.auth.mode=api-key",
 				"--mcp.auth.api-key=e2e-key")) {
 			JsonNode tools = inspect(server, "tools/list").get("tools");
-			assertThat(tools.valueStream().map(tool -> tool.get("name").asString())).contains("ping", "fs.write_file");
+			assertThat(tools.valueStream().map(tool -> tool.get("name").asString())).contains("ping", "fs.write");
 
 			JsonNode result = inspect(server, "tools/call", "--tool-name", "ping");
 			assertThat(result.at("/content/0/type").asString()).isEqualTo("text");

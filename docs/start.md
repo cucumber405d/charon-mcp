@@ -25,7 +25,7 @@ test and a JaCoCo coverage gate. Reports:
 |---|---|
 | Test results | `charon-*/target/surefire-reports/` |
 | Coverage | `charon-mcp-core/target/site/jacoco/index.html`, `charon-server/target/site/jacoco/index.html` |
-| Cucumber | `charon-server/target/cucumber/*.html` |
+| Cucumber | `charon-server/target/cucumber/*.html`, `charon-capability-fs/target/cucumber/fs.html` |
 | E2E | `charon-e2e/target/failsafe-reports/` |
 
 ## Run
@@ -51,7 +51,7 @@ All settings are in `charon-server/src/main/resources/application.yml`; the impo
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `MCP_SANDBOX_ROOT` | `./data/sandbox` | Directory the file tools work in (must exist) |
+| `MCP_SANDBOX_ROOT` | `./data/sandbox` | Directory of the root `sandbox`, in which clients may read and write files (must exist) |
 | `MCP_PROMPTS_DIR` | `./docs/prompts` | Directory with YAML prompt templates |
 | `MCP_PUBLIC_URL` | `http://localhost:8080` | Address under which clients reach the server, without a path; OAuth tokens name it |
 | `MCP_ALLOWED_ORIGINS` | MCP Inspector on `localhost:6274` | Web pages that may call `/mcp` (comma-separated); other origins get `403` |
@@ -75,8 +75,25 @@ java -jar charon-server/target/charon-server-0.3.0-SNAPSHOT.jar
 
 Sessions end after 30 minutes without use (`mcp.http.session-timeout`); the client then gets `404` and initializes again.
 
-Which file types the file tools may touch is set in `application.yml` under `mcp.sandbox.allowed-extensions`
-(default: `txt`, `md`, `json`, `pdf`). Files with other extensions or without one are refused.
+### Files
+
+Settings under `charon.capabilities.fs` in `application.yml`:
+
+```yaml
+charon:
+  capabilities:
+    fs:
+      enabled: true              # false: no file tools and resources
+      roots:                     # paths start with the name: archive/2026/plan.md
+        sandbox:
+          path: ./data/sandbox
+          writable: true
+        archive:
+          path: D:/documents     # without writable: read-only
+      max-file-size: 10MB
+      allowed-extensions: txt, md, json, pdf   # all other files are refused
+      watch: true                # tell clients about changed files
+```
 
 Verbose logging of Charon (method, id and session of each request), routing, content negotiation and security:
 
@@ -98,7 +115,7 @@ SID=$(curl -s -D - -o /dev/null http://localhost:8080/mcp \
 curl -s -X POST http://localhost:8080/mcp \
   -H "Mcp-Session-Id: $SID" \
   -H "Content-Type: application/json" -H "Accept: application/json, text/event-stream" \
-  -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"fs.read_file","arguments":{"path":"hello.txt"}}}'
+  -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"fs.read","arguments":{"path":"sandbox/hello.txt"}}}'
 ```
 
 More calls: [`examples/json-rpc.md`](examples/json-rpc.md).

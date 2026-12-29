@@ -70,8 +70,8 @@ class McpOAuthModeTest {
 
 	@DynamicPropertySource
 	static void props(DynamicPropertyRegistry registry) {
-		registry.add("mcp.sandbox.prompts.dir", () -> DIRECTORY.resolve("prompts").toString());
-		registry.add("mcp.sandbox.root", DIRECTORY::toString);
+		registry.add("mcp.prompts.dir", () -> DIRECTORY.resolve("prompts").toString());
+		registry.add("charon.capabilities.fs.roots.sandbox.path", DIRECTORY::toString);
 		registry.add("mcp.auth.oauth.key-file", KEY::toString);
 	}
 
@@ -115,9 +115,9 @@ class McpOAuthModeTest {
 	void readScopeAllowsReadingOnly() throws Exception {
 		McpAuthTestCalls calls = new McpAuthTestCalls(mvc, token(ISSUER, AUDIENCE, "mcp", "files:read"));
 
-		calls.tool("fs.read_file", "{\"path\":\"secret-name.txt\"}").andExpect(status().isOk())
+		calls.tool("fs.read", "{\"path\":\"sandbox/secret-name.txt\"}").andExpect(status().isOk())
 				.andExpect(jsonPath("$.result.isError").value(false));
-		calls.tool("fs.delete_file", "{\"path\":\"secret-name.txt\"}").andExpect(status().isForbidden())
+		calls.tool("fs.delete", "{\"path\":\"sandbox/secret-name.txt\"}").andExpect(status().isForbidden())
 				.andExpect(header().string("WWW-Authenticate", "Bearer error=\"insufficient_scope\", scope=\"files:write\""
 						+ ", resource_metadata=\"" + ISSUER + "/.well-known/oauth-protected-resource/mcp\""));
 		assertThat(DIRECTORY.resolve("secret-name.txt")).exists();
@@ -126,13 +126,13 @@ class McpOAuthModeTest {
 	@Test
 	void withoutTheReadScopeNoWayLeadsToAFile() throws Exception {
 		McpAuthTestCalls calls = new McpAuthTestCalls(mvc, token(ISSUER, AUDIENCE, "mcp"));
-		String uri = "{\"uri\":\"mcp://fs/secret-name.txt\"}";
+		String uri = "{\"uri\":\"charon-fs://sandbox/secret-name.txt\"}";
 		String complete = "{\"ref\":{\"type\":\"ref/prompt\",\"name\":\"show\"},\"argument\":{\"name\":\"path\",\"value\":\"\"}}";
-		String prompt = "{\"name\":\"show\",\"arguments\":{\"path\":\"secret-name.txt\"}}";
+		String prompt = "{\"name\":\"show\",\"arguments\":{\"path\":\"sandbox/secret-name.txt\"}}";
 
 		calls.tool("ping", "{}").andExpect(status().isOk());
-		calls.tool("fs.read_file", "{\"path\":\"secret-name.txt\"}").andExpect(status().isForbidden());
-		calls.tool("fs.list_files", "{}").andExpect(status().isForbidden());
+		calls.tool("fs.read", "{\"path\":\"sandbox/secret-name.txt\"}").andExpect(status().isForbidden());
+		calls.tool("fs.list", "{}").andExpect(status().isForbidden());
 		calls.call("resources/read", uri).andExpect(status().isForbidden());
 		for (ResultActions answer : List.of(calls.call("resources/list", "{}"), calls.call("prompts/get", prompt),
 				calls.call("completion/complete", complete))) {

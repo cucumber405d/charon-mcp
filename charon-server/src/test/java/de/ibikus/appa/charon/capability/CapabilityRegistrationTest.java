@@ -23,7 +23,7 @@ import de.ibikus.appa.charon.core.tool.ToolDefinition;
 import de.ibikus.appa.charon.core.tool.ToolRegistry;
 
 /** The promise of the SPI: a tool bean is published without any change to the server. */
-@SpringBootTest(properties = { "mcp.tools.allowed=", "mcp.tools.denied=fs.delete_file" })
+@SpringBootTest(properties = { "mcp.tools.allowed=", "mcp.tools.denied=fs.delete" })
 class CapabilityRegistrationTest {
 
 	record Input() {
@@ -61,7 +61,7 @@ class CapabilityRegistrationTest {
 	@DynamicPropertySource
 	static void props(DynamicPropertyRegistry registry) throws Exception {
 		Path prompts = Files.createTempDirectory("mcp-prompts-capability-");
-		registry.add("mcp.sandbox.prompts.dir", prompts::toString);
+		registry.add("mcp.prompts.dir", prompts::toString);
 	}
 
 	@Autowired
@@ -71,7 +71,7 @@ class CapabilityRegistrationTest {
 	void toolBeansAreRegisteredAndFilteredByThePolicy() {
 		List<String> names = registry.definitions().stream().map(ToolDefinition::name).toList();
 
-		assertThat(names).containsExactly("extra.tool", "fs.create_file", "fs.list_files", "fs.list_resources",
-				"fs.read_file", "fs.write_file", "ping");
+		assertThat(names).containsExactly("extra.tool", "fs.create", "fs.list", "fs.move", "fs.read",
+				"fs.search", "fs.stat", "fs.write", "ping");
 	}
 }

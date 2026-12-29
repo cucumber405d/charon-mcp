@@ -33,7 +33,7 @@ class CharonApplicationTests {
     @DynamicPropertySource
     static void dynamicProperties(DynamicPropertyRegistry registry) {
         // Set the prompts.dir to temporary directory so PromptLoader can start during tests
-        registry.add("mcp.sandbox.prompts.dir", () -> tempPromptsDir.toString());
+        registry.add("mcp.prompts.dir", () -> tempPromptsDir.toString());
     }
 
     @Test

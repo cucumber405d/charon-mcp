@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -97,6 +98,15 @@ public final class SessionRegistry {
 	/** Sends a message that belongs to no request to every client. */
 	public void broadcast(ObjectNode message) {
 		all().forEach(session -> session.post(message));
+	}
+
+	/**
+	 * Sends a message to the clients that have subscribed to a resource.
+	 *
+	 * @param message creates the message for the URI as written by the client
+	 */
+	public void notifySubscribers(String canonicalUri, Function<String, ObjectNode> message) {
+		all().forEach(session -> session.subscription(canonicalUri).map(message).ifPresent(session::post));
 	}
 
 	/** Ends all sessions, for the shutdown of the server. */
