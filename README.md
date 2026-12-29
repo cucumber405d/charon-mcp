@@ -31,6 +31,9 @@ platform.
   `db.describe_table`, `db.search_catalog`, `db.query`, `db.explain`, `db.sample_rows`; queries are parsed and checked against allow-lists,
   personal data is masked before the query sees it, the tables are
   resources `db://…`. `db.execute` changes data; it has a switch, a role and a scope of its own
+- One mailbox over IMAP (`charon-capability-mail`, off by default): `mail.search`, `mail.read`, mails as resources
+  `mail://…`, the prompt `mail.summarize_thread`; reading leaves a mail unread. `mail.create_draft` and `mail.send` have
+  switches and scopes of their own; every mail that is sent needs the approval of a person and an allowed recipient
 - DB enrichment: a catalog combines structure, statistics, join conditions and masked samples from the database with the
   meaning from YAML files; the prompt `db.text_to_sql` gives it to the model together with the question
 - Tool failures come back as results with `isError: true` and a message the model can act on; server paths and
@@ -58,7 +61,7 @@ platform.
 ## Roadmap
 
 - Drafts of table descriptions by a local language model, for review by a person
-- Mail connector (IMAP/SMTP): search and summarise mail, drafts, sending only after confirmation
+- Mail: attachments, replies within a conversation, OAuth login at the mail server
 - Telegram connector: messages, notifications, human-in-the-loop approval from the phone
 - Persistent audit log, container image, deployment to Kubernetes
 

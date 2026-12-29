@@ -90,9 +90,9 @@ Sessions end after 30 minutes without use (`mcp.http.session-timeout`); the clie
 
 ### Approval
 
-`fs.delete` and `db.execute` run only after the user of the client has agreed. The client must support *elicitation* for
+`fs.delete`, `db.execute` and `mail.send` run only after the user of the client has agreed. The client must support *elicitation* for
 that; one that does not cannot use these tools. If yours asks before every tool call on its own, you can switch
-the question of the server off with `MCP_APPROVAL_RISKS=`. The answers are in the log `charon.audit`.
+the question of the server off with `MCP_APPROVAL_RISKS=`, except for `mail.send`. The answers are in the log `charon.audit`.
 
 ### Files
 
@@ -137,6 +137,26 @@ the catalog has statistics. More limits are in `application.yml` under
 give it only the tables a model may change (`demo/workshop/migrations/V5__writer.sql`). In the demo:
 `MCP_DB_WRITE_ENABLED=true MCP_DB_WRITE_USER=charon_writer MCP_DB_WRITE_PASSWORD=charon-demo`. A statement that changes more
 than 100 rows (`charon.capabilities.db.write.max-rows`) is undone.
+
+### Mail
+
+A mailbox over IMAP, off by default:
+
+```bash
+MCP_MAIL_ENABLED=true MCP_MAIL_IMAP_HOST=imap.example.com MCP_MAIL_USER=me@example.com MCP_MAIL_PASSWORD=my-app-password \
+  MCP_MAIL_FOLDERS=INBOX,Sent java -jar charon-server/target/charon-server-0.3.0-SNAPSHOT.jar
+```
+
+Clients see only the folders in `MCP_MAIL_FOLDERS`. Use an app password if your provider offers one; a login with OAuth is not
+supported. The connection is encrypted (`TLS`, port 993); `MCP_MAIL_IMAP_SECURITY=STARTTLS` for port 143.
+
+| To write | Settings |
+|---|---|
+| `mail.create_draft` | `MCP_MAIL_DRAFTS_ENABLED=true`, `MCP_MAIL_DRAFTS_FOLDER` as it is called on your server |
+| `mail.send` | `MCP_MAIL_SEND_ENABLED=true`, `MCP_MAIL_SMTP_HOST`, `MCP_MAIL_ALLOWED_RECIPIENTS=@example.com,ada@example.org` (`*`: everybody) |
+
+The sender is `MCP_MAIL_FROM`, by default the user name. Every call of `mail.send` needs the approval of the user, whatever
+`MCP_APPROVAL_RISKS` says.
 
 Verbose logging of Charon (method, id and session of each request), routing, content negotiation and security:
 
