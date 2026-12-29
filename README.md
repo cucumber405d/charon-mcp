@@ -74,7 +74,7 @@ The target picture is described in [`docs/projektbeschreibung-de.pdf`](docs/proj
 ```bash
 ./mvnw clean verify                       # build and run the tests (Windows: mvnw.cmd)
 mkdir -p data/sandbox
-java -jar charon-server/target/charon-server-0.3.0-SNAPSHOT.jar
+java -jar charon-server/target/charon-server-1.1.0-SNAPSHOT.jar
 ```
 
 ```bash

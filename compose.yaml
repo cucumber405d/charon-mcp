@@ -10,7 +10,7 @@ include:
 
 services:
   charon:
-    image: ghcr.io/cucumber405d/charon-mcp:${CHARON_VERSION:-0.3.0-SNAPSHOT}
+    image: ghcr.io/cucumber405d/charon-mcp:${CHARON_VERSION:-1.1.0-SNAPSHOT}
     depends_on:
       migrate:
         condition: service_completed_successfully
