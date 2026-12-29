@@ -25,6 +25,7 @@ import de.ibikus.appa.charon.core.rpc.JsonRpcMessages;
 import de.ibikus.appa.charon.core.rpc.McpDispatcher;
 import de.ibikus.appa.charon.core.rpc.RequestContext;
 import de.ibikus.appa.charon.core.session.McpSession;
+import de.ibikus.appa.charon.core.session.MessageSink;
 import de.ibikus.appa.charon.core.session.SessionRegistry;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -34,7 +35,8 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * The MCP endpoint {@code /mcp}: Streamable HTTP of revision 2025-11-25.
+ * The MCP endpoint {@code /mcp}: Streamable HTTP. A {@code POST} of revision 2026-07-28 goes to {@link ModernRequests};
+ * this class serves the revisions with sessions, up to 2025-11-25.
  * <ul>
  * <li>{@code POST} one JSON-RPC message; {@code initialize} creates the session, everything else needs it</li>
  * <li>{@code GET} a stream for messages that belong to no request</li>
@@ -53,7 +55,14 @@ public class McpHttpController {
 	private static final Logger log = LoggerFactory.getLogger(McpHttpController.class);
 	private static final JsonMapper MAPPER = JsonMapper.builder().build();
 
+	/** Tells the client which scopes it lacks. */
+	@FunctionalInterface
+	interface ScopeChallenge {
+		void write(ObjectNode error);
+	}
+
 	private final McpDispatcher dispatcher;
+	private final ModernRequests modern;
 	private final SessionRegistry sessions;
 	private final HttpTransportProperties properties;
 	private final CallerResolver callers;
@@ -61,6 +70,7 @@ public class McpHttpController {
 	public McpHttpController(McpDispatcher dispatcher, SessionRegistry sessions, HttpTransportProperties properties,
 			CallerResolver callers) {
 		this.dispatcher = dispatcher;
+		this.modern = new ModernRequests(dispatcher, properties.keepAlive());
 		this.sessions = sessions;
 		this.properties = properties;
 		this.callers = callers;
@@ -77,6 +87,10 @@ public class McpHttpController {
 			writeJson(response, HttpServletResponse.SC_BAD_REQUEST, JsonRpcMessages.parseError());
 			return;
 		}
+		if (ModernRequests.matches(request, message)) {
+			modern.handle(message, callers.resolve(request), request, response, error -> challenge(response, error));
+			return;
+		}
 		if (InitializeHandler.METHOD.equals(message.path("method").asString("")) && message.has("id")) {
 			initialize(message, request, response);
 			return;
@@ -85,17 +99,19 @@ public class McpHttpController {
 		if (session.isEmpty()) {
 			return;
 		}
-		PostResponse sink = new PostResponse(response, acceptsStream(request));
+		// A lost connection does not cancel the request: these revisions want notifications/cancelled
+		PostResponse post = new PostResponse(response, () -> {
+		});
 		Optional<ObjectNode> result = dispatcher.dispatch(message,
-				RequestContext.of(callers.resolve(request), session.get(), sink));
+				RequestContext.of(callers.resolve(request), session.get(),
+						acceptsStream(request) ? post : MessageSink.NONE));
 		if (result.isPresent() && isInvalidRequest(result.get())) {
 			writeJson(response, HttpServletResponse.SC_BAD_REQUEST, result.get());
 		} else if (result.isPresent() && errorCode(result.get()) == McpException.INSUFFICIENT_SCOPE) {
-			response.setHeader(HttpHeaders.WWW_AUTHENTICATE, callers.challenge(
-					result.get().at("/error/data/requiredScopes").valueStream().map(JsonNode::asString).toList()));
+			challenge(response, result.get());
 			writeJson(response, HttpServletResponse.SC_FORBIDDEN, result.get());
 		} else if (result.isPresent() || message.has("method") && message.has("id")) {
-			sink.finish(result.orElse(null));
+			post.finish(result.orElse(null), HttpServletResponse.SC_OK);
 		} else {
 			response.setStatus(HttpServletResponse.SC_ACCEPTED);
 		}
@@ -146,8 +162,7 @@ public class McpHttpController {
 	private void initialize(JsonNode message, HttpServletRequest request, HttpServletResponse response)
 			throws IOException {
 		Caller caller = callers.resolve(request);
-		ObjectNode result = dispatcher.dispatch(message, RequestContext.of(caller, null, sent -> {
-		})).orElseThrow();
+		ObjectNode result = dispatcher.dispatch(message, RequestContext.of(caller, null, MessageSink.NONE)).orElseThrow();
 		if (isInvalidRequest(result)) {
 			writeJson(response, HttpServletResponse.SC_BAD_REQUEST, result);
 			return;
@@ -200,7 +215,12 @@ public class McpHttpController {
 		return callers.resolve(request).principal().orElse(null);
 	}
 
-	private static boolean acceptsStream(HttpServletRequest request) {
+	private void challenge(HttpServletResponse response, ObjectNode error) {
+		response.setHeader(HttpHeaders.WWW_AUTHENTICATE, callers.challenge(
+				error.at("/error/data/requiredScopes").valueStream().map(JsonNode::asString).toList()));
+	}
+
+	static boolean acceptsStream(HttpServletRequest request) {
 		return Collections.list(request.getHeaders(HttpHeaders.ACCEPT)).stream()
 				.anyMatch(accept -> accept.contains(MediaType.TEXT_EVENT_STREAM_VALUE));
 	}

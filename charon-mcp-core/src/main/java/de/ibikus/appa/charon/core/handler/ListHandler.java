@@ -1,8 +1,10 @@
 package de.ibikus.appa.charon.core.handler;
 
+import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Function;
 
 import de.ibikus.appa.charon.api.caller.Caller;
@@ -27,36 +29,46 @@ public final class ListHandler<T> implements McpMethodHandler {
 	private final Function<Caller, List<T>> items;
 	private final Function<T, String> key;
 	private final Paginator paginator;
+	private final Duration cacheTtl;
 
 	private ListHandler(String method, String property, Function<Caller, List<T>> items, Function<T, String> key,
-			Paginator paginator) {
+			Paginator paginator, Duration cacheTtl) {
 		this.method = method;
 		this.property = property;
 		this.items = items;
 		this.key = key;
 		this.paginator = paginator;
+		this.cacheTtl = cacheTtl;
 	}
 
 	public static McpMethodHandler tools(ToolRegistry registry, Paginator paginator) {
-		return new ListHandler<>("tools/list", "tools", caller -> registry.definitions(), ToolDefinition::name, paginator);
+		return new ListHandler<>("tools/list", "tools", caller -> registry.definitions(), ToolDefinition::name, paginator,
+				FIXED_UNTIL_RESTART);
 	}
 
 	public static McpMethodHandler resources(ResourceRegistry registry, Paginator paginator) {
-		return new ListHandler<>("resources/list", "resources", registry::list, ResourceDescriptor::uri, paginator);
+		return new ListHandler<>("resources/list", "resources", registry::list, ResourceDescriptor::uri, paginator,
+				Duration.ZERO);
 	}
 
 	public static McpMethodHandler resourceTemplates(ResourceRegistry registry, Paginator paginator) {
 		return new ListHandler<>("resources/templates/list", "resourceTemplates", caller -> registry.templates(),
-				ResourceTemplate::uriTemplate, paginator);
+				ResourceTemplate::uriTemplate, paginator, FIXED_UNTIL_RESTART);
 	}
 
 	public static McpMethodHandler prompts(PromptRegistry registry, Paginator paginator) {
-		return new ListHandler<>("prompts/list", "prompts", caller -> registry.list(), PromptDescriptor::name, paginator);
+		return new ListHandler<>("prompts/list", "prompts", caller -> registry.list(), PromptDescriptor::name, paginator,
+				Duration.ZERO);
 	}
 
 	@Override
 	public String method() {
 		return method;
+	}
+
+	@Override
+	public Optional<Duration> cacheTtl() {
+		return Optional.of(cacheTtl);
 	}
 
 	@Override

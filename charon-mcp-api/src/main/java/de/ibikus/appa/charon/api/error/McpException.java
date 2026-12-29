@@ -19,8 +19,13 @@ public class McpException extends RuntimeException implements ClientSafeExceptio
 	/** MCP 2025-11-25; revision 2026-07-28 uses {@link #INVALID_PARAMS} instead. */
 	public static final int RESOURCE_NOT_FOUND = -32002;
 
-	/** Specific to Charon. Over HTTP the response has the status 403 and names the scopes. */
-	public static final int INSUFFICIENT_SCOPE = -32003;
+	/** From MCP 2026-07-28: the HTTP headers and the body contradict each other. */
+	public static final int HEADER_MISMATCH = -32020;
+	/** From MCP 2026-07-28: the client asks for a revision the server does not speak. */
+	public static final int UNSUPPORTED_PROTOCOL_VERSION = -32022;
+
+	/** Specific to Charon, outside of the range JSON-RPC and MCP reserve. Over HTTP the response has the status 403 and names the scopes. */
+	public static final int INSUFFICIENT_SCOPE = -31403;
 
 	private final int code;
 	private final transient Map<String, Object> data;

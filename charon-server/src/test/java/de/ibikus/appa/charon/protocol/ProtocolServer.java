@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BiFunction;
 
@@ -27,6 +28,9 @@ public class ProtocolServer {
 
 	static final Path PROMPTS = directory("mcp-prompts-bdd-");
 	static final Path SANDBOX = directory("mcp-sandbox-bdd-");
+
+	/** A permit for each call of {@code test.wait} that has noticed its cancellation. */
+	static final Semaphore CANCELLED = new Semaphore(0);
 
 	private static ConfigurableApplicationContext context;
 
@@ -87,6 +91,7 @@ public class ProtocolServer {
 				} catch (InterruptedException e) {
 					Thread.currentThread().interrupt();
 				}
+				CANCELLED.release();
 				context.cancellation().throwIfCancelled();
 				return ToolResult.text("not reached");
 			});

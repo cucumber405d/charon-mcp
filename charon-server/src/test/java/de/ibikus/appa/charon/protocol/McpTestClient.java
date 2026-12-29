@@ -3,15 +3,19 @@ package de.ibikus.appa.charon.protocol;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Arrays;
+import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -20,20 +24,29 @@ import java.util.concurrent.TimeUnit;
 import de.ibikus.appa.charon.testsupport.McpSchema;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
- * A small Streamable HTTP client that shows what is on the wire. Every message of the server is validated
- * against the official MCP schema.
+ * A small Streamable HTTP client that shows what is on the wire. Every message of the server is validated against the
+ * official MCP schema of the revision the client speaks.
  */
 final class McpTestClient {
 
 	static final JsonMapper MAPPER = JsonMapper.builder().build();
-	private static final McpSchema SCHEMA = McpSchema.V2025_11_25;
+	private static final String META = "io.modelcontextprotocol/";
 	private static final Map<String, String> NOTIFICATIONS = Map.of("notifications/progress", "ProgressNotification",
 			"notifications/message", "LoggingMessageNotification", "notifications/prompts/list_changed",
 			"PromptListChangedNotification",
 			"notifications/resources/list_changed", "ResourceListChangedNotification", "notifications/resources/updated",
-			"ResourceUpdatedNotification");
+			"ResourceUpdatedNotification", "notifications/subscriptions/acknowledged",
+			"SubscriptionsAcknowledgedNotification");
+	private static final Map<String, String> MODERN_RESULTS = Map.of("server/discover", "DiscoverResult", "tools/list",
+			"ListToolsResult", "tools/call", "CallToolResult", "resources/list", "ListResourcesResult",
+			"resources/templates/list", "ListResourceTemplatesResult", "resources/read", "ReadResourceResult",
+			"prompts/list", "ListPromptsResult", "prompts/get", "GetPromptResult", "completion/complete",
+			"CompleteResult");
+	private static final Map<Integer, String> MODERN_ERRORS = Map.of(-32020, "HeaderMismatchError", -32022,
+			"UnsupportedProtocolVersionError");
 
 	record Reply(int status, String contentType, String session, List<JsonNode> messages) {
 
@@ -44,12 +57,27 @@ final class McpTestClient {
 
 	private final HttpClient http = HttpClient.newHttpClient();
 	private final URI uri;
-	/** Sent with every request; scenarios change them. */
+	/** The revision without sessions, {@code null} for a client with a session. */
+	private final String modernRevision;
+	/** Sent with every request, {@code null} to leave out a header; scenarios change them. */
 	final Map<String, String> headers = new LinkedHashMap<>();
 
-	McpTestClient(int port) {
-		uri = URI.create("http://localhost:" + port + "/mcp");
+	private McpTestClient(int port, String modernRevision) {
+		this.uri = URI.create("http://localhost:" + port + "/mcp");
+		this.modernRevision = modernRevision;
 		headers.put("Accept", "application/json, text/event-stream");
+	}
+
+	static McpTestClient withSession(int port) {
+		return new McpTestClient(port, null);
+	}
+
+	static McpTestClient modern(int port, String revision) {
+		return new McpTestClient(port, revision);
+	}
+
+	boolean isModern() {
+		return modernRevision != null;
 	}
 
 	Reply initialize(String version) throws Exception {
@@ -63,59 +91,126 @@ final class McpTestClient {
 		return reply;
 	}
 
-	Reply post(String body) throws Exception {
-		return postAsync(body).get(20, TimeUnit.SECONDS);
+	Reply request(int id, String method, String params) throws Exception {
+		return requestAsync(id, method, params).get(20, TimeUnit.SECONDS);
 	}
 
-	CompletableFuture<Reply> postAsync(String body) {
-		return http.sendAsync(request().header("Content-Type", "application/json")
-				.POST(HttpRequest.BodyPublishers.ofString(body)).build(), HttpResponse.BodyHandlers.ofString())
-				.thenApply(McpTestClient::reply);
+	CompletableFuture<Reply> requestAsync(int id, String method, String params) {
+		return http.sendAsync(httpRequest(id, method, params), HttpResponse.BodyHandlers.ofString())
+				.thenApply(response -> reply(response, method));
+	}
+
+	/** Sends a request, waits for the first bytes of the event stream and closes the connection. */
+	void requestAndDisconnect(int id, String method, String params) throws Exception {
+		var response = http.send(httpRequest(id, method, params), HttpResponse.BodyHandlers.ofInputStream());
+		try (InputStream body = response.body()) {
+			assertThat(body.read()).isNotNegative();
+		}
+	}
+
+	private HttpRequest httpRequest(int id, String method, String params) {
+		ObjectNode message = MAPPER.createObjectNode().put("jsonrpc", "2.0").put("id", id).put("method", method);
+		ObjectNode all = (ObjectNode) MAPPER.readTree(params);
+		message.set("params", all);
+		Map<String, String> derived = new LinkedHashMap<>();
+		if (modernRevision != null) {
+			ObjectNode meta = all.withObject("/_meta");
+			meta.put(META + "protocolVersion", modernRevision);
+			meta.putObject(META + "clientCapabilities");
+			derived.put("MCP-Protocol-Version", modernRevision);
+			derived.put("Mcp-Method", method);
+			String name = all.path(method.equals("resources/read") ? "uri" : "name").asString(null);
+			if (name != null) {
+				derived.put("Mcp-Name", "=?base64?"
+						+ Base64.getEncoder().encodeToString(name.getBytes(StandardCharsets.UTF_8)) + "?=");
+			}
+		}
+		return post(message.toString(), derived);
+	}
+
+	/** Sends the body as it is. */
+	Reply post(String body) throws Exception {
+		Map<String, String> derived = modernRevision == null ? Map.of() : Map.of("MCP-Protocol-Version", modernRevision);
+		return reply(http.send(post(body, derived), HttpResponse.BodyHandlers.ofString()), null);
 	}
 
 	Reply delete() throws IOException, InterruptedException {
-		return reply(http.send(request().DELETE().build(), HttpResponse.BodyHandlers.ofString()));
+		return reply(http.send(builder(Map.of()).DELETE().build(), HttpResponse.BodyHandlers.ofString()), null);
 	}
 
 	/** Opens the stream for messages that belong to no request and collects them. */
 	BlockingQueue<JsonNode> listen() throws IOException, InterruptedException {
-		var response = http.send(request().GET().build(), HttpResponse.BodyHandlers.ofLines());
+		return collect(builder(Map.of()).GET().build());
+	}
+
+	/** The same for a client without session. */
+	BlockingQueue<JsonNode> listen(String filter) throws IOException, InterruptedException {
+		return collect(httpRequest(99, "subscriptions/listen", "{\"notifications\":" + filter + "}"));
+	}
+
+	private BlockingQueue<JsonNode> collect(HttpRequest request) throws IOException, InterruptedException {
+		var response = http.send(request, HttpResponse.BodyHandlers.ofLines());
 		assertThat(response.statusCode()).isEqualTo(200);
 		BlockingQueue<JsonNode> received = new LinkedBlockingQueue<>();
 		Thread.ofVirtual().start(() -> response.body().filter(line -> line.startsWith("data:"))
-				.map(line -> valid(MAPPER.readTree(line.substring(5)))).forEach(received::add));
+				.map(line -> valid(MAPPER.readTree(line.substring(5)), null)).forEach(received::add));
 		return received;
 	}
 
-	private HttpRequest.Builder request() {
+	private HttpRequest post(String body, Map<String, String> derived) {
+		return builder(derived).header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(body))
+				.build();
+	}
+
+	/** The headers a scenario has set win. */
+	private HttpRequest.Builder builder(Map<String, String> derived) {
+		Map<String, String> all = new LinkedHashMap<>(derived);
+		all.putAll(headers);
+		all.values().removeIf(Objects::isNull);
 		HttpRequest.Builder builder = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(30));
-		headers.forEach(builder::header);
+		all.forEach(builder::header);
 		return builder;
 	}
 
-	private static Reply reply(HttpResponse<String> response) {
+	private Reply reply(HttpResponse<String> response, String method) {
 		String type = response.headers().firstValue("Content-Type").orElse("");
 		List<JsonNode> messages;
 		if (type.startsWith("text/event-stream")) {
 			messages = Arrays.stream(response.body().split("\n")).filter(line -> line.startsWith("data:"))
-					.map(line -> valid(MAPPER.readTree(line.substring(5)))).toList();
+					.map(line -> valid(MAPPER.readTree(line.substring(5)), method)).toList();
 		} else if (!type.startsWith("application/json")) {
 			messages = List.of();
 		} else {
-			messages = List.of(valid(MAPPER.readTree(response.body())));
+			messages = List.of(valid(MAPPER.readTree(response.body()), method));
 		}
 		return new Reply(response.statusCode(), type, response.headers().firstValue("Mcp-Session-Id").orElse(null),
 				messages);
 	}
 
-	private static JsonNode valid(JsonNode message) {
-		String definition = message.has("method") ? NOTIFICATIONS.get(message.get("method").asString())
-				: message.has("error") ? "JSONRPCErrorResponse" : "JSONRPCResultResponse";
+	private JsonNode valid(JsonNode message, String method) {
+		int error = message.at("/error/code").asInt(0);
+		boolean modern = modernRevision != null;
+		String definition;
+		if (message.has("method")) {
+			definition = NOTIFICATIONS.get(message.get("method").asString());
+		} else if (message.has("error")) {
+			definition = modern ? MODERN_ERRORS.getOrDefault(error, "JSONRPCErrorResponse") : "JSONRPCErrorResponse";
+		} else {
+			definition = "JSONRPCResultResponse";
+		}
 		// JSON-RPC wants "id": null for a parse error, the MCP schema does not know that case
-		if (message.at("/error/code").asInt(0) != -32700) {
-			assertThat(definition).as("%s", message).isNotNull();
-			assertThat(SCHEMA.violations(definition, message)).as("%s", message).isEmpty();
+		if (error != -32700) {
+			check(modern, definition, message);
+		}
+		if (modern && message.has("result") && MODERN_RESULTS.containsKey(method)) {
+			check(true, MODERN_RESULTS.get(method), message.get("result"));
 		}
 		return message;
+	}
+
+	private static void check(boolean modern, String definition, JsonNode json) {
+		assertThat(definition).as("%s", json).isNotNull();
+		McpSchema schema = modern ? McpSchema.V2026_07_28 : McpSchema.V2025_11_25;
+		assertThat(schema.violations(definition, json)).as("%s %s", definition, json).isEmpty();
 	}
 }

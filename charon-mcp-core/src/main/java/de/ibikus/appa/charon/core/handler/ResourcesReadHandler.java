@@ -1,6 +1,8 @@
 package de.ibikus.appa.charon.core.handler;
 
+import java.time.Duration;
 import java.util.List;
+import java.util.Optional;
 
 import de.ibikus.appa.charon.api.content.ResourceContents;
 import de.ibikus.appa.charon.core.resource.ResourceRegistry;
@@ -24,6 +26,12 @@ public final class ResourcesReadHandler implements McpMethodHandler {
 	@Override
 	public String method() {
 		return "resources/read";
+	}
+
+	/** No time: a client that wants to hear about changes subscribes to them. */
+	@Override
+	public Optional<Duration> cacheTtl() {
+		return Optional.of(Duration.ZERO);
 	}
 
 	@Override

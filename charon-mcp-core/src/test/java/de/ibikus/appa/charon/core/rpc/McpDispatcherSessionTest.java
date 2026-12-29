@@ -25,6 +25,7 @@ import tools.jackson.databind.node.ObjectNode;
 class McpDispatcherSessionTest {
 
 	private static final JsonMapper MAPPER = JsonMapper.builder().build();
+	private static final ServerInfo INFO = new ServerInfo("charon", null, "1");
 
 	private final McpSession session = new SessionRegistry(Duration.ofMinutes(1), 10, InstantSource.system())
 			.create("2025-11-25", null);
@@ -42,7 +43,7 @@ class McpDispatcherSessionTest {
 			body.accept(context);
 			return Map.of();
 		}
-	}), List.of(NotificationHandlers.initialized(), NotificationHandlers.cancelled()), MAPPER);
+	}), List.of(NotificationHandlers.initialized(), NotificationHandlers.cancelled()), INFO, MAPPER);
 
 	private Optional<ObjectNode> dispatch(String message) {
 		return dispatcher.dispatch(MAPPER.readTree(message), RequestContext.of(Caller.UNRESTRICTED, session, sent::add));

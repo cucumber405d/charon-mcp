@@ -4,6 +4,7 @@ import java.util.Map;
 
 import de.ibikus.appa.charon.api.error.McpException;
 import de.ibikus.appa.charon.core.resource.ResourceRegistry;
+import de.ibikus.appa.charon.core.rpc.Era;
 import de.ibikus.appa.charon.core.rpc.McpMethodHandler;
 import de.ibikus.appa.charon.core.rpc.Params;
 import de.ibikus.appa.charon.core.rpc.RequestContext;
@@ -35,6 +36,11 @@ public final class SubscriptionHandler implements McpMethodHandler {
 	@Override
 	public String method() {
 		return subscribe ? "resources/subscribe" : "resources/unsubscribe";
+	}
+
+	@Override
+	public boolean supports(Era era) {
+		return era == Era.LEGACY;
 	}
 
 	@Override

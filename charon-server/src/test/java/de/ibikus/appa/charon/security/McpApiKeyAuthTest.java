@@ -84,7 +84,20 @@ class McpApiKeyAuthTest {
 				.andExpect(jsonPath("$.result.isError").value(false));
 		calls.tool("fs.create", "{\"path\":\"sandbox/a.txt\",\"content\":\"x\"}").andExpect(status().isForbidden())
 				.andExpect(header().string("WWW-Authenticate", "Bearer error=\"insufficient_scope\", scope=\"files:write\""))
-				.andExpect(jsonPath("$.error.code").value(-32003));
+				.andExpect(jsonPath("$.error.code").value(-31403));
+	}
+
+	/** Requests without a session take another way through the transport; the same rules must apply there. */
+	@Test
+	void requestsWithoutSessionNeedKeyAndScopeToo() throws Exception {
+		var create = post("/mcp").contentType(MediaType.APPLICATION_JSON).header("MCP-Protocol-Version", "2026-07-28")
+				.header("Mcp-Method", "tools/call").header("Mcp-Name", "fs.create").content("""
+						{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"fs.create",
+						"arguments":{"path":"sandbox/a.txt","content":"x"},
+						"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}}}}""");
+		mvc.perform(create).andExpect(status().isUnauthorized());
+		mvc.perform(create.header("Authorization", "Bearer test-key")).andExpect(status().isForbidden())
+				.andExpect(header().string("WWW-Authenticate", "Bearer error=\"insufficient_scope\", scope=\"files:write\""));
 	}
 
 	@Test

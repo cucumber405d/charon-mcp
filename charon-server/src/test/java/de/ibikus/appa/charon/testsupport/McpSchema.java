@@ -24,6 +24,7 @@ public final class McpSchema {
 	private static final JsonMapper MAPPER = JsonMapper.builder().build();
 
 	public static final McpSchema V2025_11_25 = new McpSchema("2025-11-25");
+	public static final McpSchema V2026_07_28 = new McpSchema("2026-07-28");
 
 	private final String revision;
 	private final ObjectNode root;

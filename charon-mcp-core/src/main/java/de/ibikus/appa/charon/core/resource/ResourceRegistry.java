@@ -1,6 +1,7 @@
 package de.ibikus.appa.charon.core.resource;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -66,6 +67,12 @@ public final class ResourceRegistry {
 	/** The URI under which changes of this resource are reported; same errors as {@link #read}. */
 	public String canonicalUri(String uri, Caller caller) {
 		return provider(uri, caller).canonicalUri(uri);
+	}
+
+	/** Like {@link #canonicalUri}, but empty if nobody notices changes of this resource. */
+	public Optional<String> observableUri(String uri, Caller caller) {
+		ResourceProvider provider = provider(uri, caller);
+		return provider.reportsChanges() ? Optional.of(provider.canonicalUri(uri)) : Optional.empty();
 	}
 
 	private ResourceProvider provider(String uri, Caller caller) {

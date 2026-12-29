@@ -25,12 +25,17 @@ public class ProtocolSteps {
 
 	@Before
 	public void newClient() {
-		client = new McpTestClient(ProtocolServer.port());
+		client = McpTestClient.withSession(ProtocolServer.port());
 	}
 
 	@Given("a client with a session")
 	public void aClientWithASession() throws Exception {
 		assertThat(client.initialize("2025-11-25").status()).isEqualTo(200);
+	}
+
+	@Given("a client of revision {string}")
+	public void aClientOfRevision(String revision) {
+		client = McpTestClient.modern(ProtocolServer.port(), revision);
 	}
 
 	@Given("the client accepts only JSON")
@@ -51,7 +56,7 @@ public class ProtocolSteps {
 
 	@Given("the client leaves out the header {string}")
 	public void theClientLeavesOut(String name) {
-		client.headers.remove(name);
+		client.headers.put(name, null);
 	}
 
 	@When("the file {string} changes")
@@ -67,8 +72,21 @@ public class ProtocolSteps {
 		stream = client.listen();
 	}
 
+	@Given("the client listens for:")
+	public void theClientListensFor(String filter) throws Exception {
+		stream = client.listen(filter);
+	}
+
+	@Then("the server confirms:")
+	public void theServerConfirms(String filter) throws Exception {
+		JsonNode first = stream.poll(10, TimeUnit.SECONDS);
+		assertThat(first.at("/params/notifications")).isEqualTo(McpTestClient.MAPPER.readTree(filter));
+		assertThat(first.at("/params/_meta/io.modelcontextprotocol~1subscriptionId").asInt()).isEqualTo(99);
+	}
+
 	@When("a client initializes with version {string}")
 	public void aClientInitializes(String version) throws Exception {
+		client = client.isModern() ? McpTestClient.withSession(ProtocolServer.port()) : client;
 		reply = client.initialize(version);
 	}
 
@@ -79,7 +97,7 @@ public class ProtocolSteps {
 
 	@When("the client requests {string} with:")
 	public void theClientRequestsWith(String method, String params) throws Exception {
-		reply = client.post(request(1, method, params));
+		reply = client.request(1, method, params);
 	}
 
 	@When("the client posts {string}")
@@ -89,12 +107,12 @@ public class ProtocolSteps {
 
 	@When("the client calls the tool {string} and asks for progress")
 	public void theClientCallsWithProgress(String tool) throws Exception {
-		reply = client.post(call(1, tool));
+		reply = client.request(1, "tools/call", callParams(tool));
 	}
 
 	@When("the client calls the tool {string} and cancels the call")
 	public void theClientCancels(String tool) throws Exception {
-		pending = client.postAsync(call(7, tool));
+		pending = client.requestAsync(7, "tools/call", callParams(tool));
 		// The call may not have started when the first notification arrives; unknown ids are ignored
 		for (int attempt = 0; attempt < 50 && !pending.isDone(); attempt++) {
 			Thread.sleep(100);
@@ -106,10 +124,21 @@ public class ProtocolSteps {
 
 	@When("the client calls the tool {string} and ends the session")
 	public void theClientEndsTheSessionDuringACall(String tool) throws Exception {
-		pending = client.postAsync(call(7, tool));
+		pending = client.requestAsync(7, "tools/call", callParams(tool));
 		Thread.sleep(500);
 		assertThat(client.delete().status()).isEqualTo(204);
 		reply = pending.get(5, TimeUnit.SECONDS);
+	}
+
+	@When("the client calls the tool {string} and closes the connection")
+	public void theClientClosesTheConnection(String tool) throws Exception {
+		ProtocolServer.CANCELLED.drainPermits();
+		client.requestAndDisconnect(7, "tools/call", callParams(tool));
+	}
+
+	@Then("the tool has been cancelled")
+	public void theToolHasBeenCancelled() throws Exception {
+		assertThat(ProtocolServer.CANCELLED.tryAcquire(10, TimeUnit.SECONDS)).isTrue();
 	}
 
 	@When("the client ends the session")
@@ -121,7 +150,7 @@ public class ProtocolSteps {
 	public void theClientReadsAllPages(String method) throws Exception {
 		String cursor = null;
 		do {
-			reply = client.post(request(1, method, cursor == null ? "{}" : "{\"cursor\":\"" + cursor + "\"}"));
+			reply = client.request(1, method, cursor == null ? "{}" : "{\"cursor\":\"" + cursor + "\"}");
 			JsonNode items = reply.last().at("/result/" + method.substring(0, method.indexOf('/')));
 			assertThat(items.size()).isLessThanOrEqualTo(3);
 			items.forEach(item -> names.add(item.get("name").asString()));
@@ -165,6 +194,11 @@ public class ProtocolSteps {
 	@Then("the server has assigned a session")
 	public void theServerHasAssignedASession() {
 		assertThat(reply.session()).matches("[\\x21-\\x7E]+");
+	}
+
+	@Then("the server has assigned no session")
+	public void theServerHasAssignedNoSession() {
+		assertThat(reply.session()).isNull();
 	}
 
 	@Then("the result has {string} at {string}")
@@ -218,11 +252,7 @@ public class ProtocolSteps {
 		} while (!message.get("method").asString().equals(method) || !message.at("/params/uri").asString("").equals(uri));
 	}
 
-	private static String request(int id, String method, String params) {
-		return "{\"jsonrpc\":\"2.0\",\"id\":" + id + ",\"method\":\"" + method + "\",\"params\":" + params + "}";
-	}
-
-	private static String call(int id, String tool) {
-		return request(id, "tools/call", "{\"name\":\"" + tool + "\",\"arguments\":{},\"_meta\":{\"progressToken\":\"t\"}}");
+	private static String callParams(String tool) {
+		return "{\"name\":\"" + tool + "\",\"arguments\":{},\"_meta\":{\"progressToken\":\"t\"}}";
 	}
 }

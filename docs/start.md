@@ -133,7 +133,13 @@ java -jar charon-server/target/charon-server-0.3.0-SNAPSHOT.jar --spring.profile
 ```bash
 echo "hello charon" > data/sandbox/hello.txt
 
-# Every request except initialize needs the session id from the response header
+# Revision 2026-07-28: every request stands for itself, the headers repeat method and name
+curl -s http://localhost:8080/mcp \
+  -H "Content-Type: application/json" -H "Accept: application/json, text/event-stream" \
+  -H "MCP-Protocol-Version: 2026-07-28" -H "Mcp-Method: tools/call" -H "Mcp-Name: fs.read" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"fs.read","arguments":{"path":"sandbox/hello.txt"},"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}}}}'
+
+# Revision 2025-11-25: every request except initialize needs the session id from the response header
 SID=$(curl -s -D - -o /dev/null http://localhost:8080/mcp \
   -H "Content-Type: application/json" -H "Accept: application/json, text/event-stream" \
   -d '{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"curl","version":"1"}}}' \

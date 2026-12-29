@@ -1,5 +1,7 @@
 # MCP JSON-RPC examples (curl)
 
+The examples use revision 2025-11-25 with a session. For 2026-07-28 see [Try it with curl](../start.md#try-it-with-curl).
+
 Below are example curl commands that call the MCP endpoint at `/mcp` using JSON-RPC requests.
 Each request includes the `Content-Type` and `Accept` headers and, except for `initialize`, the `Mcp-Session-Id` header with the id from the response to `initialize`.
 

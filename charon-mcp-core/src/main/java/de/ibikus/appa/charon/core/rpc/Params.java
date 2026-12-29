@@ -1,9 +1,13 @@
 package de.ibikus.appa.charon.core.rpc;
 
 import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.stream.Stream;
 
 import de.ibikus.appa.charon.api.error.McpException;
+import de.ibikus.appa.charon.api.tool.LogLevel;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -47,6 +51,36 @@ public final class Params {
 			}
 		});
 		return strings;
+	}
+
+	/** @return an empty list if the parameter is missing */
+	public static List<String> stringList(ObjectNode params, String name) {
+		JsonNode value = params.get(name);
+		if (value == null || value.isNull()) {
+			return List.of();
+		}
+		if (!value.isArray() || value.valueStream().anyMatch(item -> !item.isString())) {
+			throw McpException.invalidParams("params." + name + " must be a list of strings");
+		}
+		return value.valueStream().map(JsonNode::stringValue).toList();
+	}
+
+	/** @return {@code false} if the parameter is missing */
+	public static boolean flag(ObjectNode params, String name) {
+		JsonNode value = params.get(name);
+		if (value == null || value.isNull()) {
+			return false;
+		}
+		if (!value.isBoolean()) {
+			throw McpException.invalidParams("params." + name + " must be a boolean");
+		}
+		return value.booleanValue();
+	}
+
+	public static LogLevel logLevel(ObjectNode params, String name) {
+		String value = requiredString(params, name);
+		return Stream.of(LogLevel.values()).filter(level -> level.name().toLowerCase(Locale.ROOT).equals(value))
+				.findFirst().orElseThrow(() -> McpException.invalidParams("Unknown log level: " + value));
 	}
 
 	/** @return an empty object if the parameter is missing */
