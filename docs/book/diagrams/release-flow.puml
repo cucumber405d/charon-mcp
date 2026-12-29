@@ -5,7 +5,7 @@ skinparam rectangle {
   BackgroundColor #E8F0F3
   BorderColor #17414F
 }
-rectangle "Тег\nv1.0.0-rc.1" as A #FFF7E0
+rectangle "Тег\nv1.0.0" as A #FFF7E0
 rectangle "Версия\nиз тега" as B
 rectangle "Все тесты" as C
 rectangle "Образ\nв ghcr.io" as D

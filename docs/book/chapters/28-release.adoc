@@ -107,7 +107,7 @@ Charon устанавливают другие, поэтому им нужно �
 * https://semver.org/lang/ru/[Семантическое версионирование]
 * link:{src}/docs/release.md[Порядок выпуска]
 * link:{src}/CHANGELOG.md[Список изменений]
-* https://github.com/cucumber405d/charon-mcp/releases/tag/v1.0.0-rc.1[Выпуск v1.0.0-rc.1]
+* https://github.com/cucumber405d/charon-mcp/releases/tag/v1.0.0[Выпуск v1.0.0]
 
 [#release-questions]
 === Вопросы для самопроверки

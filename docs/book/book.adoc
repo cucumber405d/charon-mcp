@@ -2,9 +2,9 @@
 Dmitry Ibikus
 :doctype: book
 :lang: ru
-:revremark: Код проекта от 29 декабря 2026 года
+:revremark: Версия проекта 1.0.0
 :repository: https://github.com/cucumber405d/charon-mcp
-:source-revision: 7d40800c37e0c7d202468fe81e4ef78ed732c7c7
+:source-revision: v1.0.0
 :toc:
 :toclevels: 2
 :toc-title: Содержание
