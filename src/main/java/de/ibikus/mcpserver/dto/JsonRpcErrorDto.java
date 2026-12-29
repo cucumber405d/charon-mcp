@@ -1,0 +1,19 @@
+package de.ibikus.mcpserver.dto;
+
+public class JsonRpcErrorDto {
+    private int code;
+    private String message;
+
+    public JsonRpcErrorDto() {}
+
+    public JsonRpcErrorDto(int code, String message) {
+        this.code = code;
+        this.message = message;
+    }
+
+    public int getCode() { return code; }
+    public void setCode(int code) { this.code = code; }
+
+    public String getMessage() { return message; }
+    public void setMessage(String message) { this.message = message; }
+}

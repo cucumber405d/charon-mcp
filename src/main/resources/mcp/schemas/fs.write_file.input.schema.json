@@ -1,0 +1,19 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "fs.write_file input",
+  "description": "Overwrite an existing UTF-8 text file under the allowed workspace root (sandboxed).",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "path": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Relative file path under workspace root."
+    },
+    "content": {
+      "type": "string",
+      "description": "Full file content to write."
+    }
+  },
+  "required": ["path", "content"]
+}

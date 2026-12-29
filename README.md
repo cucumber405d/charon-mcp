@@ -1,0 +1,72 @@
+# Charon — MCP server in Java
+
+Charon is a server for the [Model Context Protocol](https://modelcontextprotocol.io) (MCP), written in Java with
+Spring Boot. It gives LLM clients such as Claude, IDE assistants and the agents of the Appa platform controlled
+access to external systems through standard MCP **tools**, **resources** and **prompts**.
+
+The protocol layer (JSON-RPC 2.0, sessions, capability negotiation) is implemented from scratch, without an MCP SDK,
+to understand the protocol from the inside. Charon is part of **Appa**, a modular GenAI learning and portfolio
+platform.
+
+> The name: in Greek myth Charon ferries souls between worlds. This server carries a model's requests into real
+> systems and the answers back.
+
+## What it does today
+
+- MCP over JSON-RPC 2.0 at `POST /mcp`: `initialize`, `ping`, `tools/list`, `tools/call`, `resources/list`,
+  `resources/read`, `resources/templates/list`, `prompts/list`, `prompts/get`
+- File tools in a sandbox: `fs.read_file`, `fs.list_files`, `fs.create_file`, `fs.write_file`, `fs.delete_file`,
+  `fs.list_resources`; protection against path traversal, size and file-type limits
+- Every tool publishes its input as a JSON Schema in `tools/list` (`src/main/resources/mcp/schemas`)
+- Tool policy: allow-list; every tool declares a risk level
+- Prompt templates in YAML; arguments validated against JSON Schema, then rendered (`docs/prompts`)
+- Three security modes: `none`, `api-key`, `oauth` (built-in OAuth 2.1 authorization server with PKCE, JWT
+  resource server, discovery under `/.well-known`)
+- Observability: Actuator, Prometheus metrics, OpenTelemetry tracing, structured JSON logs
+- Tests: JUnit 5 and BDD scenarios with Cucumber
+
+## Roadmap
+
+- Validate tool arguments against their JSON Schema before the call (today: binding to typed input classes)
+- Use the risk levels: human-in-the-loop approval for writing and destructive tools
+- PostgreSQL connector: tables as resources, read-only queries with limits
+- Mail connector (IMAP/SMTP): search and summarise mail, drafts, sending only after confirmation
+- Telegram connector: messages, notifications, human-in-the-loop approval from the phone
+- Audit log of every tool call, container image, deployment to Kubernetes, CI with GitHub Actions
+
+The target picture is described in [`docs/projektbeschreibung-de.pdf`](docs/projektbeschreibung-de.pdf) (German, one page).
+
+## Quick start
+
+```bash
+./mvnw clean verify                       # build and run the tests (Windows: mvnw.cmd)
+mkdir -p data/sandbox
+java -jar target/mcp-server-0.0.1-SNAPSHOT.jar
+```
+
+```bash
+curl -s -X POST http://localhost:8080/mcp \
+  -H "Content-Type: application/json" -H "Accept: application/json" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}'
+```
+
+Configuration, security modes and connecting a client: [`docs/start.md`](docs/start.md).
+
+## Documentation
+
+| File | Content |
+|---|---|
+| [`docs/start.md`](docs/start.md) | Build, run, configure, connect a client |
+| [`docs/architecture.md`](docs/architecture.md) | Components, request flow, security chains, known limits |
+| [`docs/examples/json-rpc.md`](docs/examples/json-rpc.md) | JSON-RPC calls with curl |
+| [`docs/prompts/README.md`](docs/prompts/README.md) | Prompt template format and examples |
+
+## Tech stack
+
+Java 17 · Spring Boot 3.3 · Spring Security · Spring Authorization Server · OAuth 2.1 / JWT · Jackson (JSON, YAML) ·
+networknt JSON Schema Validator · Micrometer · OpenTelemetry · Prometheus · Logback / Logstash encoder · JUnit 5 ·
+Cucumber · Maven
+
+## License
+
+[Apache License 2.0](LICENSE)
