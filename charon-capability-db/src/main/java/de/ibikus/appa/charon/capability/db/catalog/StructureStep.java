@@ -62,7 +62,7 @@ public final class StructureStep implements EnrichmentStep {
 		Array oids = connection.createArrayOf("oid", ids.toArray());
 		query(connection, COLUMNS, oids, row -> add(columns, row.getLong("attrelid"),
 				new CatalogColumn(row.getString("attname"), row.getString("type"), row.getBoolean("nullable"),
-						row.getString("description"), List.of(), null, List.of(), false)));
+						row.getString("description"))));
 		query(connection, KEYS, oids, row -> {
 			long table = row.getLong("conrelid");
 			if (row.getString("contype").equals("p")) {
@@ -76,7 +76,7 @@ public final class StructureStep implements EnrichmentStep {
 		query(connection, TABLES, schemas, row -> {
 			long id = row.getLong("oid");
 			tables.add(new CatalogTable(row.getString("nspname"), row.getString("relname"), row.getString("kind"),
-					row.getString("description"), List.of(), null, columns.getOrDefault(id, List.of()),
+					row.getString("description"), columns.getOrDefault(id, List.of()),
 					primaryKeys.getOrDefault(id, List.of()), foreignKeys.getOrDefault(id, List.of()),
 					indexes.getOrDefault(id, List.of())));
 		});

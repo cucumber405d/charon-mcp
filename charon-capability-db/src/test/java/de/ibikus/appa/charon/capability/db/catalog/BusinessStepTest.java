@@ -19,12 +19,12 @@ class BusinessStepTest {
 	Path directory;
 
 	private final Catalog structure = new Catalog(List.of("shop"),
-			List.of(new CatalogTable("shop", "customer", "table", "from the database", List.of(), null,
+			List.of(new CatalogTable("shop", "customer", "table", "from the database",
 					List.of(column("id"), column("email"), column("mail_count"), column("nickname")), List.of("id"), List.of(),
 					List.of())));
 
 	private static CatalogColumn column(String name) {
-		return new CatalogColumn(name, "text", true, null, List.of(), null, List.of(), false);
+		return new CatalogColumn(name, "text", true, null);
 	}
 
 	private CatalogTable enrich(String yaml) throws Exception {

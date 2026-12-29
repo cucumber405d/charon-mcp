@@ -7,6 +7,7 @@ import com.fasterxml.jackson.annotation.JsonPropertyDescription;
 
 import de.ibikus.appa.charon.api.tool.ToolContext;
 import de.ibikus.appa.charon.api.tool.ToolResult;
+import de.ibikus.appa.charon.capability.db.catalog.CatalogTable;
 
 /** {@code db.list_tables}. */
 final class ListTablesTool extends DbTool<ListTablesTool.Input, ListTablesTool.Output> {
@@ -16,6 +17,10 @@ final class ListTablesTool extends DbTool<ListTablesTool.Input, ListTablesTool.O
 
 	@JsonInclude(JsonInclude.Include.NON_NULL)
 	record Table(String name, String kind, String description) {
+
+		static Table of(CatalogTable table) {
+			return new Table(table.qualifiedName(), table.kind(), table.description());
+		}
 	}
 
 	record Output(List<Table> tables) {
@@ -34,7 +39,7 @@ final class ListTablesTool extends DbTool<ListTablesTool.Input, ListTablesTool.O
 			}
 			return ToolResult.of(new Output(catalog.tables().stream()
 					.filter(table -> input.schema() == null || table.schema().equals(input.schema()))
-					.map(table -> new Table(table.qualifiedName(), table.kind(), table.description())).toList()));
+					.map(Table::of).toList()));
 		});
 	}
 }

@@ -173,8 +173,21 @@ expression, an alias or a whole row, and cannot be guessed by comparing. The pri
 Which columns are personal data is decided by the YAML catalog, otherwise by the name of the column
 (`pii-pattern`). A column of a view or of type JSON with a harmless name must be marked in the catalog.
 
-**Catalog.** `EnrichmentStep` beans add knowledge one after the other: structure from the database, meaning from YAML. A new
-source is a new bean. The result is kept until the structure of the database changes. If a file declares personal data
+**Catalog.** `EnrichmentStep` beans add knowledge one after the other; a new source is a new bean:
+
+| Order | Step | Adds |
+|---|---|---|
+| 100 | `StructureStep` | Tables, columns, keys, indexes and comments from the database |
+| 200 | `BusinessStep` | Descriptions, synonyms, units, personal data and additional joins from YAML files |
+| 300 | `StatisticsStep` | Number of rows, share of empty values, frequent values of columns with at most 20 different ones |
+| 400 | `JoinStep` | Join conditions, visible from both tables |
+| 500 | `SampleStep` | A few rows of each table |
+
+Everything after step 200 respects the marks for personal data, so the catalog itself contains none. `db.describe_table`,
+`db.search_catalog`, the resources `db://<schema>/<table>` (Markdown and JSON) and the prompts use it. For a large database
+`db.text_to_sql` describes only the tables that fit the question, and their neighbours.
+
+The result is kept until the structure of the database changes, at most an hour. If a file declares personal data
 in a column that does not exist, all `db.*` tools refuse to work until it is corrected: a renamed column would
 otherwise lose its mask.
 
@@ -197,7 +210,7 @@ The last chain has no matcher and therefore must come last; a regression test (`
 |---|---|
 | `mcp` | The connection; tools without a scope of their own, such as `ping` |
 | `files:read` | `fs.list`, `fs.stat`, `fs.read`, `fs.search`, `charon-fs://…` including subscriptions, file contents in prompts, path completion |
-| `db:read` | All `db.*` tools |
+| `db:read` | All `db.*` tools and prompts, `db://…`, completion of table names |
 | `files:write` | `fs.create`, `fs.write`, `fs.move`, `fs.delete` |
 
 - Mode `none` has no scopes: every caller may do everything. API keys have all scopes, or those in
@@ -222,7 +235,7 @@ first start and readable only by its owner. Several instances may share it. To r
 | Database | `charon-capability-db` | Attacks on the query guard, masking and limits against a real PostgreSQL (Testcontainers) |
 | Security | `McpApiKeyAuthTest`, `McpOAuthModeTest`, `charon-mcp-security` | Keys, tokens (issuer, audience), scopes on every way to a file, signing key file |
 | Starter | `CharonMcpAutoConfigurationTest` | A foreign application with one tool bean, all modes, without the security module |
-| E2E | `charon-e2e`, `*IT` | The packaged jar as its own process: MCP Java SDK, MCP Inspector CLI, OAuth login with PKCE and consent, restart |
+| E2E | `charon-e2e`, `*IT` | The packaged jar as its own process: MCP Java SDK, MCP Inspector CLI, OAuth login with PKCE and consent, restart, a question to the demo database |
 | Architecture | `ArchitectureTest` | api is plain Java, core knows neither Spring nor the server, capabilities see only the SPI, no package cycles, no standard streams, no field injection, no generic exceptions |
 | Coverage | JaCoCo, `jacoco.minimum.line.coverage` per module | Line coverage gate (core 80 %, server 75 %), raised stage by stage |
 

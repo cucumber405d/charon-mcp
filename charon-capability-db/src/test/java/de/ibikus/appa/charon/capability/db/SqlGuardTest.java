@@ -25,12 +25,11 @@ class SqlGuardTest {
 					table("other", "Odd Name", column("id", "bigint", false))));
 
 	private static CatalogColumn column(String name, String type, boolean pii) {
-		return new CatalogColumn(name, type, true, null, List.of(), null, List.of(), pii);
+		return new CatalogColumn(name, type, true, null).withPii(pii);
 	}
 
 	private static CatalogTable table(String schema, String name, CatalogColumn... columns) {
-		return new CatalogTable(schema, name, "table", null, List.of(), null, List.of(columns), List.of(), List.of(),
-				List.of());
+		return new CatalogTable(schema, name, "table", null, List.of(columns), List.of(), List.of(), List.of());
 	}
 
 	private String check(String sql) {

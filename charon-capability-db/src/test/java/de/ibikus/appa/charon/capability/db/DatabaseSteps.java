@@ -2,6 +2,7 @@ package de.ibikus.appa.charon.capability.db;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -32,7 +33,7 @@ public class DatabaseSteps {
 		database = TestDatabase.get().connect();
 		tools = Stream.<McpTool<?, ?>>of(new ListSchemasTool(database), new ListTablesTool(database),
 				new DescribeTableTool(database), new QueryTool(database, 200), new ExplainTool(database),
-				new SampleRowsTool(database)).collect(Collectors.toMap(tool -> tool.descriptor().name(), Function.identity()));
+				new SampleRowsTool(database), new SearchCatalogTool(database)).collect(Collectors.toMap(tool -> tool.descriptor().name(), Function.identity()));
 	}
 
 	@After
@@ -61,6 +62,18 @@ public class DatabaseSteps {
 		} catch (DbException e) {
 			failure = e;
 		}
+	}
+
+	@When("the client reads {string}")
+	public void theClientReads(String uri) {
+		result = MAPPER.valueToTree(new DbResourceProvider(database).read(uri));
+	}
+
+	@When("the client gets the prompt {string} with {}")
+	public void theClientGetsThePrompt(String name, String arguments) {
+		Map<String, String> values = new HashMap<>();
+		MAPPER.readTree(arguments).properties().forEach(entry -> values.put(entry.getKey(), entry.getValue().asString()));
+		result = MAPPER.valueToTree(new DbPrompts(database).get(name, values, new TestContext()).orElseThrow());
 	}
 
 	@Then("the result has {string} at {string}")
