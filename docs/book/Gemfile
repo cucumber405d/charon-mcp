@@ -1,0 +1,6 @@
+source 'https://rubygems.org'
+
+gem 'asciidoctor-pdf', '2.3.28'
+gem 'asciidoctor-diagram-plantuml', '1.2026.9'
+gem 'rouge', '5.1.0'
+gem 'text-hyphen', '1.6.0'

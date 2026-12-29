@@ -1,0 +1,29 @@
+= Charon: MCP-сервер на Java
+Dmitry Ibikus
+:doctype: book
+:lang: ru
+:revremark: Версия проекта 1.0.0-rc.1
+:repository: https://github.com/cucumber405d/charon-mcp
+:source-revision: v1.0.0-rc.1
+:toc:
+:toclevels: 3
+:toc-title: Содержание
+:imagesdir: build/images
+:sectnums:
+:sectnumlevels: 4
+:xrefstyle: short
+:chapter-signifier: Глава
+:chapter-refsig: глава
+:section-refsig: раздел
+:figure-caption: Рисунок
+:table-caption: Таблица
+:version-label:
+:hyphens: ru
+:icons: font
+:source-highlighter: rouge
+:rouge-style: charon
+:pdf-theme: book
+:pdf-themesdir: theme
+:chapter-number: 15
+
+include::chapters/16-approval.adoc[]

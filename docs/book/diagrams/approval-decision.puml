@@ -1,0 +1,26 @@
+@startuml
+skinparam defaultTextAlignment center
+skinparam nodesep 25
+skinparam ranksep 35
+skinparam rectangle {
+  BackgroundColor #E8F0F3
+  BorderColor #17414F
+}
+rectangle "Требует\nподтверждения?" as Q1 #FFF7E0
+rectangle "Аргументы\nпо схеме?" as Q2 #FFF7E0
+rectangle "Клиент умеет\nспрашивать?" as Q3 #FFF7E0
+rectangle "Человек\nсогласен?" as Q4 #FFF7E0
+rectangle "Выполнить\nбез вопроса" as R1
+rectangle "Ошибка\nаргументов" as R2
+rectangle "Вызов\nотклонён" as R3
+rectangle "Вернуть\nотказ" as R4
+rectangle "Выполнить\nинструмент" as R5
+Q1 -right-> Q2 : да
+Q2 -right-> Q3 : да
+Q3 -right-> Q4 : да
+Q4 -right-> R5 : да
+Q1 -down-> R1 : нет
+Q2 -down-> R2 : нет
+Q3 -down-> R3 : нет
+Q4 -down-> R4 : нет
+@enduml

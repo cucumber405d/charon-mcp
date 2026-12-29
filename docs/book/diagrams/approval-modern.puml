@@ -1,0 +1,26 @@
+@startuml
+hide footbox
+actor "Человек" as U
+participant "Клиент MCP" as C
+participant "Charon" as S
+database "PendingApprovals" as P
+participant "Инструмент" as T
+C -> S : tools/call
+S -> P : Запомнить вызов
+P --> S : requestState
+S --> C : input_required: вопрос и requestState
+note over C, S : Первый запрос завершён
+C -> U : Текст вопроса
+U --> C : Решение
+C -> S : Тот же tools/call,\ninputResponses и requestState
+S -> P : Извлечь и сверить запись
+alt запись подходит, accept
+  S -> T : Выполнить
+  T --> S : Результат
+  S --> C : Результат вызова
+else запись подходит, decline или cancel
+  S --> C : Результат с isError: true
+else запись не подходит
+  S --> C : Ошибка -32602
+end
+@enduml

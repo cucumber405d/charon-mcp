@@ -1,0 +1,20 @@
+@startuml
+hide footbox
+actor "Человек" as U
+participant "Клиент MCP" as C
+participant "Charon" as S
+participant "Инструмент" as T
+C -> S : tools/call
+note right of S : Вызов ждёт
+S -> C : elicitation/create (в потоке вызова)
+C -> U : Текст вопроса
+U --> C : Решение
+C -> S : Ответ отдельным POST: action
+alt accept
+  S -> T : Выполнить
+  T --> S : Результат
+  S --> C : Результат вызова
+else decline, cancel, нет ответа
+  S --> C : Результат с isError: true
+end
+@enduml

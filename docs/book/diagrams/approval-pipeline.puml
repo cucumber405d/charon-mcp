@@ -1,0 +1,16 @@
+@startuml
+left to right direction
+skinparam rectangle {
+  BackgroundColor #E8F0F3
+  BorderColor #17414F
+}
+rectangle "Наблюдение\n100" as O
+rectangle "Аудит\n200" as A
+rectangle "Права\n300" as R
+rectangle "Подтверждение\n400" as H #FFF7E0
+rectangle "Проверка\nаргументов\nи вызов" as T
+O --> A
+A --> R
+R --> H
+H --> T
+@enduml
