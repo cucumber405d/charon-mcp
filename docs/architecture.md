@@ -15,7 +15,7 @@ MCP client ──HTTP──▶ Security filter chains ──▶ McpHttpControlle
 | `charon-parent` (root `pom.xml`) | Versions, plugin configuration, module list | |
 | `charon-mcp-api` | SPI for capabilities: `McpTool`, `ResourceProvider`, `PromptProvider`, `ArgumentResolver`, `CompletionProvider`, content and error model | Jackson annotations only |
 | `charon-mcp-core` | Engine: JSON-RPC dispatch, method handlers, registries, sessions, JSON Schema generation and validation, pagination | api; no Spring, no HTTP |
-| `charon-mcp-transport-http` | Streamable HTTP: `McpHttpController`, SSE, session and version headers, `Origin` check | core, Spring MVC |
+| `charon-mcp-transport-http` | Streamable HTTP: `McpHttpController` (revisions with sessions), `ModernRequests` (2026-07-28), SSE, header checks, `Origin` check | core, Spring MVC |
 | `charon-mcp-security` | Modes `none`, `api-key`, `oauth`; the built-in authorization server, the signing key, the scopes of the caller | transport, Spring Security |
 | `charon-mcp-spring-boot-autoconfigure` | Collects the SPI beans, builds the engine, publishes `/mcp`; works without the security module | core, transport; security optional |
 | `charon-mcp-spring-boot-starter` | One dependency for all of the above; no code | |
@@ -80,7 +80,8 @@ an `ArgumentResolver` derives additional template variables for the YAML prompts
 ## Request flow: `tools/call`
 
 1. The security chain for `/mcp/**` checks the request (depending on the mode).
-2. `McpHttpController` checks `Origin`, session and version and parses the body; `McpDispatcher` checks the JSON-RPC envelope and finds `ToolsCallHandler`.
+2. `McpHttpController` checks `Origin`, parses the body and checks session and version, or passes a request of revision
+   2026-07-28 to `ModernRequests`, which checks its metadata and headers; `McpDispatcher` checks the JSON-RPC envelope and finds `ToolsCallHandler`.
 3. `ToolRegistry` looks the tool up and applies the policy (`mcp.tools.allowed`, `mcp.tools.denied`); an unknown or
    denied tool is a protocol error `-32602`.
 4. `ToolInvoker` sends the call through the `ToolInterceptor` beans in their order: observation (metric and span
@@ -94,7 +95,26 @@ an `ArgumentResolver` derives additional template variables for the YAML prompts
 Notifications and responses of the client get `202` without a body. A request method sent without `id` is not
 executed.
 
-## Transport and sessions
+## Two eras of the protocol
+
+Revision 2026-07-28 has no sessions: every request carries its revision and the capabilities of the client in
+`params._meta`. The specification calls these revisions *modern* and those with `initialize` *legacy*. Charon serves both at
+`/mcp`; what differs is in few places:
+
+| | Legacy (2025-11-25, 2025-06-18) | Modern (2026-07-28) |
+|---|---|---|
+| Recognised by | everything else | the revision in `_meta`, or in the header if there is no session |
+| Transport | `McpHttpController`, `SessionRegistry` | `ModernRequests`, `RequestHeaders` |
+| Introduction | `initialize` | `server/discover`, optional |
+| Only here | `ping`, `logging/setLevel`, `resources/subscribe`, `resources/unsubscribe`, `GET`, `DELETE` | `subscriptions/listen` |
+| Results | as the handler returns them | `McpDispatcher` adds `resultType`, `serverInfo` and, for `cacheTtl()`, `ttlMs` and `cacheScope` |
+| Missing resource | `-32002` | `-32602` |
+
+A handler works for both unless it overrides `McpMethodHandler.supports(Era)`. Tools, resources and prompts do not know the
+revision. `ttlMs` is five minutes for what changes only with a restart (tools, templates, `server/discover`) and 0 for
+everything else. `cacheScope` is always `private`, because a shared cache would bypass the login.
+
+## Transport with sessions (legacy)
 
 | Request | Answer |
 |---|---|
@@ -117,6 +137,26 @@ executed.
 - A lost connection does not cancel a call, `notifications/cancelled` does. The cancelled request gets no result.
 - Messages for a client without an open stream wait (at most 100) until it opens one.
 
+## Transport without sessions (modern)
+
+| Request | Answer |
+|---|---|
+| `POST` any request | JSON; an event stream if there are progress or log messages, or if the request takes longer than `mcp.http.keep-alive` |
+| `POST` `subscriptions/listen` | Event stream: a confirmation of what the server will report, then the changes, until the client closes the connection. When the server stops, it ends the stream with a result |
+
+| Status | Reason |
+|---|---|
+| `400` | Missing metadata (`-32602`), headers missing or different from the body (`-32020`), unsupported revision (`-32022`), invalid message |
+| `404` | Method does not exist in this revision (`-32601`) |
+| `401`, `403` | As above |
+
+- `Mcp-Method` and `Mcp-Name` repeat the body for proxies. They must match it, otherwise a proxy would allow one call and
+  the server would execute another. Names may be encoded as `=?base64?…?=`.
+- A closed connection cancels the request. The server notices it when it writes, so a long request gets a comment line in
+  each keep-alive interval.
+- Log messages are sent only if the request asks for a level.
+- At most `mcp.http.max-sessions` subscriptions are open at the same time.
+
 ## Errors
 
 | Situation | Answer |
@@ -125,7 +165,7 @@ executed.
 | No `method`, no `"jsonrpc": "2.0"`, invalid `id`, batch | `-32600` |
 | Unknown method | `-32601` |
 | Invalid parameters, unknown or denied tool, invalid prompt arguments, invalid cursor | `-32602` |
-| Missing scope (`tools/call`, `resources/read`) | `-32003` with `requiredScopes` in `data` (HTTP 403) |
+| Missing scope (`tools/call`, `resources/read`) | `-31403` with `requiredScopes` in `data` (HTTP 403) |
 | Unknown resource, missing file | `-32002` with the URI in `data` |
 | Tool fails (invalid arguments, file not found, access denied, …) | normal result with `isError: true` and a message for the model |
 | Unexpected exception | `-32603 Internal error` for a request, generic tool error for `tools/call`; details only in the server log |
@@ -230,12 +270,12 @@ first start and readable only by its owner. Several instances may share it. To r
 |---|---|---|
 | Unit | `*Test` next to the code | Engine (dispatcher, handlers, registries, schemas, pagination), files (incl. symbolic links, watcher), prompts |
 | Protocol (MockMvc) | `controller/*Test` | JSON-RPC errors, `isError`, schema validation of arguments, no data in logs |
-| MCP contract | `McpProtocolSchemaTest` | Every response against the official MCP JSON Schema 2025-11-25 (`src/test/resources/mcp-schema`) |
+| MCP contract | `McpProtocolSchemaTest` | Every response against the official MCP JSON Schema 2025-11-25; the BDD client does the same for 2026-07-28 (`src/test/resources/mcp-schema`) |
 | BDD | `src/test/resources/features`, `*CucumberTest` | Protocol over HTTP against the running server (`features/protocol`, every message validated against the MCP schema), files (`features/fs`), database (`features/db`), tool registry |
 | Database | `charon-capability-db` | Attacks on the query guard, masking and limits against a real PostgreSQL (Testcontainers) |
 | Security | `McpApiKeyAuthTest`, `McpOAuthModeTest`, `charon-mcp-security` | Keys, tokens (issuer, audience), scopes on every way to a file, signing key file |
 | Starter | `CharonMcpAutoConfigurationTest` | A foreign application with one tool bean, all modes, without the security module |
-| E2E | `charon-e2e`, `*IT` | The packaged jar as its own process: MCP Java SDK, MCP Inspector CLI, OAuth login with PKCE and consent, restart, a question to the demo database |
+| E2E | `charon-e2e`, `*IT` | The packaged jar as its own process: MCP Java SDK for both eras, MCP Inspector CLI, OAuth login with PKCE and consent, restart, a question to the demo database |
 | Architecture | `ArchitectureTest` | api is plain Java, core knows neither Spring nor the server, capabilities see only the SPI, no package cycles, no standard streams, no field injection, no generic exceptions |
 | Coverage | JaCoCo, `jacoco.minimum.line.coverage` per module | Line coverage gate (core 80 %, server 75 %), raised stage by stage |
 

@@ -6,7 +6,7 @@ Charon is a server for the [Model Context Protocol](https://modelcontextprotocol
 Spring Boot. It gives LLM clients such as Claude, IDE assistants and the agents of the Appa platform controlled
 access to external systems through standard MCP **tools**, **resources** and **prompts**.
 
-The protocol layer (JSON-RPC 2.0, sessions, capability negotiation) is implemented from scratch, without an MCP SDK,
+The protocol layer (JSON-RPC 2.0, sessions, stateless requests, capability negotiation) is implemented from scratch, without an MCP SDK,
 to understand the protocol from the inside. Charon is part of **Appa**, a modular GenAI learning and portfolio
 platform.
 
@@ -18,7 +18,10 @@ platform.
 - MCP over JSON-RPC 2.0 at `POST /mcp`: `initialize`, `ping`, `tools/list`, `tools/call`, `resources/list`,
   `resources/read`, `resources/templates/list`, `resources/subscribe`, `resources/unsubscribe`, `prompts/list`, `prompts/get`, `completion/complete`,
   `logging/setLevel`
-- Streamable HTTP with sessions, version negotiation (2025-11-25, 2025-06-18), `Origin` check; SSE for progress and log
+- Both generations of the protocol at the same endpoint: 2026-07-28 without sessions (`server/discover`,
+  `subscriptions/listen`, cache hints, checked `Mcp-Method` and `Mcp-Name` headers) and 2025-11-25 and 2025-06-18 with
+  sessions
+- Streamable HTTP with `Origin` check; SSE for progress and log
   messages during a call and for changed prompts and files; running calls can be cancelled
 - Files as a module that a property switches off (`charon-capability-fs`): `fs.list`, `fs.stat`, `fs.read`, `fs.search`,
   `fs.create`, `fs.write`, `fs.move`, `fs.delete`; several released directories, read-only or writable; protection

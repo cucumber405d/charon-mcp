@@ -19,6 +19,7 @@ import de.ibikus.appa.charon.api.prompt.PromptDescriptor;
 import de.ibikus.appa.charon.api.prompt.PromptMessage;
 import de.ibikus.appa.charon.api.prompt.PromptProvider;
 import de.ibikus.appa.charon.core.TestTools;
+import de.ibikus.appa.charon.core.rpc.ServerInfo;
 import de.ibikus.appa.charon.core.session.MessageSink;
 import de.ibikus.appa.charon.api.completion.CompletionRequest;
 import de.ibikus.appa.charon.api.completion.CompletionProvider;
@@ -185,11 +186,11 @@ class HandlersTest {
 
 	@Test
 	void initializeAnnouncesOnlyWhatExists() {
-		var info = new InitializeHandler.ServerInfo("charon", "Charon", "1");
-		JsonNode empty = call(new InitializeHandler(info, null, new ResourceRegistry(List.of()),
-				new PromptRegistry(List.of()), false), "{\"protocolVersion\":\"2025-06-18\"}");
-		JsonNode full = call(new InitializeHandler(info, "Read first", new ResourceRegistry(List.of(provider("x://"))),
-				new PromptRegistry(List.of(prompts(""))), true), "{\"protocolVersion\":\"1999-01-01\"}");
+		var info = new ServerInfo("charon", "Charon", "1");
+		JsonNode empty = call(new InitializeHandler(ServerDescription.of(info, null, new ResourceRegistry(List.of()),
+				new PromptRegistry(List.of()), false)), "{\"protocolVersion\":\"2025-06-18\"}");
+		JsonNode full = call(new InitializeHandler(ServerDescription.of(info, "Read first", new ResourceRegistry(List.of(provider("x://"))),
+				new PromptRegistry(List.of(prompts(""))), true)), "{\"protocolVersion\":\"1999-01-01\"}");
 
 		assertThat(empty.get("capabilities").propertyNames()).containsExactly("logging", "tools");
 		assertThat(empty.at("/protocolVersion").asString()).isEqualTo("2025-06-18");

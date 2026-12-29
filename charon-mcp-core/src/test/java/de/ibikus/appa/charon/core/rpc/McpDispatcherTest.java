@@ -20,6 +20,7 @@ import tools.jackson.databind.node.ObjectNode;
 class McpDispatcherTest {
 
 	private static final JsonMapper MAPPER = JsonMapper.builder().build();
+	private static final ServerInfo INFO = new ServerInfo("charon", null, "1");
 
 	private final AtomicInteger calls = new AtomicInteger();
 	private final McpDispatcher dispatcher = new McpDispatcher(List.of(
@@ -32,7 +33,7 @@ class McpDispatcherTest {
 			}),
 			handler("broken", params -> {
 				throw new IllegalStateException("/home/secret");
-			})), List.of(), MAPPER);
+			})), List.of(), INFO, MAPPER);
 
 	private interface Body {
 		Object apply(ObjectNode params);
@@ -104,7 +105,7 @@ class McpDispatcherTest {
 	void duplicateMethodStopsTheStart() {
 		McpMethodHandler handler = handler("a", params -> Map.of());
 
-		assertThatThrownBy(() -> new McpDispatcher(List.of(handler, handler), List.of(), MAPPER))
+		assertThatThrownBy(() -> new McpDispatcher(List.of(handler, handler), List.of(), INFO, MAPPER))
 				.isInstanceOf(IllegalStateException.class);
 	}
 }

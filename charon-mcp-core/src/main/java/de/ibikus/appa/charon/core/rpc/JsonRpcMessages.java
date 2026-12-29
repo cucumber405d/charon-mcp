@@ -11,6 +11,8 @@ import tools.jackson.databind.node.ObjectNode;
 /** Builds JSON-RPC 2.0 messages of the server. */
 public final class JsonRpcMessages {
 
+	public static final String SUBSCRIPTION_ID = RequestMeta.PREFIX + "subscriptionId";
+
 	private static final JsonMapper MAPPER = JsonMapper.builder().build();
 
 	private JsonRpcMessages() {
@@ -37,12 +39,34 @@ public final class JsonRpcMessages {
 	}
 
 	/** @param params {@code null} if the notification has none */
-	public static ObjectNode notification(String method, ObjectNode params) {
+	private static ObjectNode notification(String method, ObjectNode params) {
 		ObjectNode message = MAPPER.createObjectNode().put("jsonrpc", "2.0").put("method", method);
 		if (params != null) {
 			message.set("params", params);
 		}
 		return message;
+	}
+
+	public static ObjectNode promptsChanged() {
+		return notification("notifications/prompts/list_changed", null);
+	}
+
+	public static ObjectNode resourcesChanged() {
+		return notification("notifications/resources/list_changed", null);
+	}
+
+	/** @param accepted the kinds of notifications the client will get */
+	public static ObjectNode subscribed(Map<String, Object> accepted) {
+		ObjectNode params = MAPPER.createObjectNode();
+		params.set("notifications", MAPPER.valueToTree(accepted));
+		return notification("notifications/subscriptions/acknowledged", params);
+	}
+
+	/** The same notification, marked with the id of the {@code subscriptions/listen} request it answers. */
+	public static ObjectNode forSubscription(JsonNode requestId, ObjectNode notification) {
+		ObjectNode marked = notification.deepCopy();
+		marked.withObject("/params/_meta").set(SUBSCRIPTION_ID, requestId);
+		return marked;
 	}
 
 	public static ObjectNode resourceUpdated(String uri) {

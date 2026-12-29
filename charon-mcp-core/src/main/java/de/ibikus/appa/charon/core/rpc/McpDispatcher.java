@@ -28,10 +28,12 @@ public final class McpDispatcher {
 
 	private final Map<String, McpMethodHandler> handlers = new HashMap<>();
 	private final Map<String, McpNotificationHandler> notificationHandlers = new HashMap<>();
+	private final ObjectNode serverInfo;
 	private final JsonMapper mapper;
 
 	public McpDispatcher(List<McpMethodHandler> handlers, List<McpNotificationHandler> notificationHandlers,
-			JsonMapper mapper) {
+			ServerInfo serverInfo, JsonMapper mapper) {
+		this.serverInfo = mapper.valueToTree(serverInfo);
 		this.mapper = mapper;
 		for (McpMethodHandler handler : handlers) {
 			if (this.handlers.putIfAbsent(handler.method(), handler) != null) {
@@ -67,7 +69,7 @@ public final class McpDispatcher {
 			return Optional.of(invalidRequest(request));
 		}
 		CancellationSource cancellation = context.session().map(session -> session.begin(id))
-				.orElseGet(() -> Optional.of(new CancellationSource())).orElse(null);
+				.orElseGet(() -> Optional.of(context.cancellation())).orElse(null);
 		if (cancellation == null) {
 			return Optional.of(JsonRpcMessages.error(id, McpException.INVALID_REQUEST,
 					"A request with this id is already running", Map.of()));
@@ -75,7 +77,7 @@ public final class McpDispatcher {
 		ObjectNode response;
 		try {
 			JsonNode params = request.get("params");
-			response = answer(id, method, params, context.forRequest(progressToken(params), cancellation));
+			response = answer(id, method, params, context.forRequest(id, progressToken(params), cancellation));
 		} finally {
 			context.session().ifPresent(session -> session.end(id));
 		}
@@ -89,13 +91,19 @@ public final class McpDispatcher {
 
 	private ObjectNode answer(JsonNode id, String method, JsonNode params, RequestContext context) {
 		McpMethodHandler handler = handlers.get(method);
-		if (handler == null) {
+		if (handler == null || !handler.supports(context.era())) {
 			return JsonRpcMessages.error(id, McpException.METHOD_NOT_FOUND, "Method not found: " + method, Map.of());
 		}
 		try {
-			return JsonRpcMessages.result(id, mapper.valueToTree(handler.handle(paramsObject(params), context)));
+			JsonNode result = mapper.valueToTree(handler.handle(paramsObject(params), context));
+			if (context.era() == Era.MODERN) {
+				complete((ObjectNode) result, handler);
+			}
+			return JsonRpcMessages.result(id, result);
 		} catch (McpException e) {
-			return JsonRpcMessages.error(id, e.code(), e.getMessage(), e.data());
+			// The modern era has no code of its own for a resource that does not exist
+			boolean replace = context.era() == Era.MODERN && e.code() == McpException.RESOURCE_NOT_FOUND;
+			return JsonRpcMessages.error(id, replace ? McpException.INVALID_PARAMS : e.code(), e.getMessage(), e.data());
 		} catch (RuntimeException e) {
 			if (e instanceof ClientSafeException) {
 				return JsonRpcMessages.error(id, McpException.INVALID_PARAMS, e.getMessage(), Map.of());
@@ -103,6 +111,14 @@ public final class McpDispatcher {
 			log.error("MCP request failed: method={} id={}", method, id, e);
 			return JsonRpcMessages.error(id, McpException.INTERNAL_ERROR, "Internal error", Map.of());
 		}
+	}
+
+	/** Adds what every result of the modern era has. */
+	private void complete(ObjectNode result, McpMethodHandler handler) {
+		result.put("resultType", "complete");
+		result.withObject("/_meta").set(RequestMeta.PREFIX + "serverInfo", serverInfo.deepCopy());
+		// Always private: which entries exist can depend on the caller, and a shared cache would bypass the login
+		handler.cacheTtl().ifPresent(ttl -> result.put("ttlMs", ttl.toMillis()).put("cacheScope", "private"));
 	}
 
 	private void handleNotification(String method, JsonNode params, RequestContext context) {
