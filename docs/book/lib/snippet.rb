@@ -11,7 +11,7 @@ class SnippetMacro < Asciidoctor::Extensions::BlockMacroProcessor
   # Чуть более длинные строки печатаются мелче
   MAX_AUTOFIT_WIDTH = 132
   # Более длинный фрагмент может перейти на следующую страницу
-  MAX_UNBROKEN = 16
+  MAX_UNBROKEN = 22
 
   def process parent, target, attrs
     doc = parent.document

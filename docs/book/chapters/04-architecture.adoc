@@ -110,13 +110,14 @@ image::architecture-request.svg[pdfwidth=100%]
 [#architecture-example]
 === Пример из проекта
 
-Инструмент `ping` помещается на одном экране.
-Он показывает весь договор между модулем и движком: описание, типы входа и выхода, вызов.
+Самый маленький инструмент называется `ping`.
+Каждый инструмент описывает себя сам: имя, назначение и уровень риска.
 
-snippet::charon-server/src/main/java/de/ibikus/appa/charon/capability/ping/PingTool.java[11-38]
+snippet::charon-server/src/main/java/de/ibikus/appa/charon/capability/ping/PingTool.java[18-22]
 
-Нигде не сказано, как инструмент попадает в список и кто проверяет аргументы.
-Это работа движка.
+Ещё он называет типы входа и выхода и выполняет вызов.
+В классе нет ни слова о том, как инструмент попадает в список и кто проверяет аргументы: это работа движка.
+Целиком `ping` показан в num:spi-example[разделе].
 
 Правила зависимостей закреплены тестом.
 Если кто-то добавит в ядро ссылку на Spring, сборка остановится.
@@ -145,9 +146,7 @@ snippet::charon-server/src/main/java/de/ibikus/appa/charon/capability/ping/PingT
 
 Все модули лежат в пакете `de.ibikus.appa.charon`.
 Обычный поиск компонентов Spring нашёл бы чужие классы в обход автоконфигурации.
-Поэтому сервер явно перечисляет свои пакеты.
-
-snippet::charon-server/src/main/java/de/ibikus/appa/charon/CharonApplication.java[6-18]
+Поэтому сервер явно перечисляет свои пакеты, как показано в num:spring-problem-scan[разделе].
 
 [#architecture-not-needed]
 === Когда это не нужно

@@ -58,7 +58,7 @@ image::deployment-view.svg[pdfwidth=92%]
 |`MCP_APPROVAL_RISKS`, `MCP_APPROVAL_TOOLS`
 |===
 
-Полный список переменных находится в num:index-env[указателе].
+Полный список переменных находится в num:index-env[приложении].
 
 [#deployment-https]
 ==== Шифрование соединения
