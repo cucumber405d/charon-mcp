@@ -1,0 +1,72 @@
+spring:
+  application:
+    name: charon
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,loggers,mappings
+
+  tracing:
+    enabled: true
+    sampling:
+      probability: 1.0
+
+logging:
+  level:
+    root: INFO
+    "[de.ibikus.appa.charon]": INFO
+
+mcp:
+  sandbox:
+    root: ${MCP_SANDBOX_ROOT:./data/sandbox}
+    max-file-size-bytes: 10485760
+    allowed-extensions:
+      - txt
+      - md
+      - json
+      - pdf
+    prompts:
+      dir: ${MCP_PROMPTS_DIR:./docs/prompts}
+      reload: false
+      failFast: true
+  auth:
+    #mode: api-key   # none | api-key | oauth 
+    mode: ${MCP_AUTH_MODE:none}
+    header: Authorization
+    bearerPrefix: "Bearer "
+    # or one key:
+    apiKey: ${MCP_API_KEY:}
+    # or the list with many keys (with kommas):
+    apiKeys: ${MCP_API_KEYS:}
+  security:
+    permitAll: /actuator/health,/actuator/info,/.well-known/**
+    users:
+     # Login for the OAuth flow (only used with mcp.auth.mode=oauth).
+     # Set MCP_USER_PASSWORD in the environment; the default is for local development only.
+     - username: ${MCP_USER_NAME:mcp-user}
+       password: ${MCP_USER_PASSWORD:change-me}
+       roles:
+         - USER
+  tools:
+    allowed:
+      - ping
+      - fs.read_file
+      - fs.list_files
+      - fs.create_file
+      - fs.write_file
+      - fs.delete_file
+      - fs.list_resources
+  resource-templates:
+      - uriTemplate: "mcp://fs/{path}"
+        name: "File system"
+        description: "Path in the sandbox file system. {path} is relative to the root directory."
+        mimeType: "text/plain"
+      - uriTemplate: "mcp://db/{table}"
+        name: "Database table"
+        description: "Table in the database. {table} is the table name."
+        mimeType: "application/json"
