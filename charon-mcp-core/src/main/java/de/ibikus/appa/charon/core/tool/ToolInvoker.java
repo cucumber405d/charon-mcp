@@ -38,6 +38,10 @@ public final class ToolInvoker {
 		try {
 			return call(tool, arguments, context);
 		} catch (RuntimeException e) {
+			if (context.cancellation().isCancelled()) {
+				log.debug("Tool '{}' stopped after cancellation", name);
+				return CallToolResult.error("Cancelled");
+			}
 			if (e instanceof ClientSafeException) {
 				log.debug("Tool '{}' failed: {}", name, e.getMessage());
 				return CallToolResult.error(e.getMessage());

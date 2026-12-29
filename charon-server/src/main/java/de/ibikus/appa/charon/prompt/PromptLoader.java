@@ -20,6 +20,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
@@ -53,6 +54,8 @@ public class PromptLoader {
      * Volatile so readers always see the latest map after an atomic assignment.
      */
     private volatile Map<String, PromptDefinition> definitions = Collections.emptyMap();
+
+    private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
 
     private ScheduledExecutorService scheduler;
 
@@ -95,6 +98,11 @@ public class PromptLoader {
         if (scheduler != null) {
             scheduler.shutdownNow();
         }
+    }
+
+    /** Registers a listener that is called after a reload has changed the prompts. */
+    public void onChange(Runnable listener) {
+        listeners.add(listener);
     }
 
     /**
@@ -190,8 +198,12 @@ public class PromptLoader {
         }
 
         // Atomic replace
+        boolean changed = !newMap.equals(this.definitions);
         this.definitions = Collections.unmodifiableMap(newMap);
-        log.info("Loaded {} prompt(s) from {}", newMap.size(), dirPath.toAbsolutePath());
+        if (changed) {
+            log.info("Loaded {} prompt(s) from {}", newMap.size(), dirPath.toAbsolutePath());
+            listeners.forEach(Runnable::run);
+        }
         return this.definitions;
     }
 

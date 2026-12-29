@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.Test;
 
@@ -123,13 +124,40 @@ class HandlersTest {
 	@Test
 	void initializeAnnouncesOnlyWhatExists() {
 		var info = new InitializeHandler.ServerInfo("charon", "Charon", "1");
-		JsonNode empty = call(new InitializeHandler(info, new ResourceRegistry(List.of()),
-				new PromptRegistry(List.of())), "{}");
-		JsonNode full = call(new InitializeHandler(info, new ResourceRegistry(List.of(provider("x://"))),
-				new PromptRegistry(List.of(prompts("")))), "{}");
+		JsonNode empty = call(new InitializeHandler(info, null, new ResourceRegistry(List.of()),
+				new PromptRegistry(List.of()), false), "{\"protocolVersion\":\"2025-06-18\"}");
+		JsonNode full = call(new InitializeHandler(info, "Read first", new ResourceRegistry(List.of(provider("x://"))),
+				new PromptRegistry(List.of(prompts(""))), true), "{\"protocolVersion\":\"1999-01-01\"}");
 
-		assertThat(empty.get("capabilities").propertyNames()).containsExactly("tools");
-		assertThat(full.get("capabilities").propertyNames()).containsExactly("tools", "resources", "prompts");
+		assertThat(empty.get("capabilities").propertyNames()).containsExactly("logging", "tools");
+		assertThat(empty.at("/protocolVersion").asString()).isEqualTo("2025-06-18");
+		assertThat(empty.has("instructions")).isFalse();
+		assertThat(full.get("capabilities").propertyNames()).containsExactly("logging", "tools", "resources",
+				"prompts", "completions");
+		assertThat(full.at("/instructions").asString()).isEqualTo("Read first");
 		assertThat(full.at("/protocolVersion").asString()).isEqualTo("2025-11-25");
+	}
+
+	@Test
+	void completionsAreCollectedAndLimited() {
+		PromptRegistry prompts = new PromptRegistry(List.of(prompts("")));
+		CompleteHandler handler = new CompleteHandler(
+				List.of(request -> List.of(request.value() + request.context().get("x")),
+						request -> IntStream.range(0, 150).mapToObj(i -> "v" + i).toList()),
+				prompts, new ResourceRegistry(List.of()));
+
+		JsonNode completion = call(handler, """
+				{"ref":{"type":"ref/prompt","name":"p"},"argument":{"name":"who","value":"a"},
+				 "context":{"arguments":{"x":"b"}}}""").get("completion");
+		assertThat(completion.at("/values/0").asString()).isEqualTo("ab");
+		assertThat(completion.get("values")).hasSize(100);
+		assertThat(completion.get("total").asInt()).isEqualTo(151);
+		assertThat(completion.get("hasMore").asBoolean()).isTrue();
+
+		for (String invalid : List.of("{}", "{\"ref\":{\"type\":\"ref/prompt\",\"name\":\"q\"},\"argument\":{\"name\":\"a\",\"value\":\"\"}}",
+				"{\"ref\":{\"type\":\"ref/resource\",\"uri\":\"q\"},\"argument\":{\"name\":\"a\",\"value\":\"\"}}",
+				"{\"ref\":{\"type\":\"ref/prompt\",\"name\":\"p\"},\"argument\":{\"name\":\"a\"}}")) {
+			assertThatThrownBy(() -> call(handler, invalid)).as(invalid).isInstanceOf(McpException.class);
+		}
 	}
 }

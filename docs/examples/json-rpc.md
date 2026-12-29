@@ -1,30 +1,35 @@
 # MCP JSON-RPC examples (curl)
 
 Below are example curl commands that call the MCP endpoint at `/mcp` using JSON-RPC requests.
-Each request includes the `Content-Type` and `Accept` headers and a `Mcp-Session-Id` header as used by the existing examples.
+Each request includes the `Content-Type` and `Accept` headers and, except for `initialize`, the `Mcp-Session-Id` header with the id from the response to `initialize`.
 
 1) initialize
 
 ```bash
-curl -sS -X POST http://localhost:8080/mcp \
+curl -sS -i -X POST http://localhost:8080/mcp \
   -H "Content-Type: application/json" \
-  -H "Accept: application/json" \
-  -H "Mcp-Session-Id: example-session-1" \
+  -H "Accept: application/json, text/event-stream" \
   -d '{
     "jsonrpc": "2.0",
     "id": 1,
     "method": "initialize",
-    "params": {}
+    "params": {
+      "protocolVersion": "2025-11-25",
+      "capabilities": {},
+      "clientInfo": { "name": "curl", "version": "1" }
+    }
   }'
 ```
+
+The response header `Mcp-Session-Id` contains the session id: `SID=<id>`.
 
 2) prompts/list
 
 ```bash
 curl -sS -X POST http://localhost:8080/mcp \
   -H "Content-Type: application/json" \
-  -H "Accept: application/json" \
-  -H "Mcp-Session-Id: example-session-1" \
+  -H "Accept: application/json, text/event-stream" \
+  -H "Mcp-Session-Id: $SID" \
   -d '{
     "jsonrpc": "2.0",
     "id": 2,
@@ -38,8 +43,8 @@ curl -sS -X POST http://localhost:8080/mcp \
 ```bash
 curl -sS -X POST http://localhost:8080/mcp \
   -H "Content-Type: application/json" \
-  -H "Accept: application/json" \
-  -H "Mcp-Session-Id: example-session-1" \
+  -H "Accept: application/json, text/event-stream" \
+  -H "Mcp-Session-Id: $SID" \
   -d '{
     "jsonrpc": "2.0",
     "id": 3,

@@ -19,6 +19,11 @@ public final class PromptRegistry {
 		this.providers = List.copyOf(providers);
 	}
 
+	/** Registers a listener for changes of the prompt list. */
+	public void onChange(Runnable listener) {
+		providers.forEach(provider -> provider.onChange(listener));
+	}
+
 	public boolean isEmpty() {
 		return providers.isEmpty();
 	}

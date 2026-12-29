@@ -28,6 +28,10 @@
 			<groupId>de.ibikus.appa.charon</groupId>
 			<artifactId>charon-mcp-core</artifactId>
 		</dependency>
+		<dependency>
+			<groupId>de.ibikus.appa.charon</groupId>
+			<artifactId>charon-mcp-transport-http</artifactId>
+		</dependency>
 
 		<!-- Web and protocol -->
 		<dependency>

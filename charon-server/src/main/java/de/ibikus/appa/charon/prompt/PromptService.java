@@ -57,6 +57,11 @@ public class PromptService implements PromptProvider {
 				renderer.render(prompt.getMessagesTemplate(), variables)));
 	}
 
+	@Override
+	public void onChange(Runnable listener) {
+		loader.onChange(listener);
+	}
+
 	/** MCP describes arguments as a flat list, not as a JSON Schema. */
 	private static List<PromptArgument> arguments(Map<String, Object> schema) {
 		Collection<?> required = schema.get("required") instanceof Collection<?> names ? names : List.of();

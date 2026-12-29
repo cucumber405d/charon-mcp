@@ -23,10 +23,10 @@ class ArchitectureTest {
 	private static final String ROOT = "de.ibikus.appa.charon";
 
 	@ArchTest
-	static final ArchRule controllerIsTheOutermostLayer = noClasses()
-			.that().resideOutsideOfPackage(ROOT + ".controller..")
-			.should().dependOnClassesThat().resideInAPackage(ROOT + ".controller..")
-			.because("nothing may depend on the HTTP layer");
+	static final ArchRule transportKnowsOnlyTheEngine = noClasses()
+			.that().resideInAPackage(ROOT + ".transport..")
+			.should().dependOnClassesThat().resideInAnyPackage(ROOT + ".capability..", ROOT + ".prompt..",
+					ROOT + ".sandbox..", ROOT + ".config..", ROOT + ".security..", ROOT + ".auth..");
 
 	@ArchTest
 	static final ArchRule apiIsPlainJava = classes()
@@ -37,20 +37,20 @@ class ArchitectureTest {
 	@ArchTest
 	static final ArchRule coreKnowsNeitherSpringNorTheServer = noClasses()
 			.that().resideInAPackage(ROOT + ".core..")
-			.should().dependOnClassesThat().resideInAnyPackage("org.springframework..", "jakarta.servlet..",
+			.should().dependOnClassesThat().resideInAnyPackage("org.springframework..", "jakarta.servlet..", ROOT + ".transport..",
 					ROOT + ".capability..", ROOT + ".prompt..", ROOT + ".sandbox..", ROOT + ".config..");
 
 	@ArchTest
 	static final ArchRule capabilitiesSeeOnlyTheSpi = noClasses()
 			.that().resideInAnyPackage(ROOT + ".capability..", ROOT + ".sandbox..")
 			.should().dependOnClassesThat().resideInAnyPackage(ROOT + ".core..", ROOT + ".prompt..",
-					ROOT + ".controller..", ROOT + ".security..", ROOT + ".auth..");
+					ROOT + ".transport..", ROOT + ".security..", ROOT + ".auth..");
 
 	@ArchTest
 	static final ArchRule securityIsIndependentOfCapabilities = noClasses()
 			.that().resideInAnyPackage(ROOT + ".security..", ROOT + ".auth..")
 			.should().dependOnClassesThat().resideInAnyPackage(ROOT + ".capability..", ROOT + ".prompt..",
-					ROOT + ".sandbox..", ROOT + ".controller..");
+					ROOT + ".sandbox..");
 
 	@ArchTest
 	static final ArchRule noCyclesBetweenPackages = slices().matching(ROOT + ".(*)..").should().beFreeOfCycles();

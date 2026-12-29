@@ -27,13 +27,15 @@ IoC без правок ядра. Протокол покрыт полность
 
 1. **SPI и ядро** (готово): модули `charon-mcp-api` и `charon-mcp-core`, реестры, обработчики методов, схемы из
    Java-типов, модель ошибок, пагинация, промпты по спецификации; сервер переведён на SPI.
-2. **Протокол и транспорт**: сессии и `DELETE`, `MCP-Protocol-Version`, SSE, progress/cancel, completion, logging,
+2. **Протокол и транспорт** (готово): сессии и `DELETE`, `MCP-Protocol-Version`, SSE, progress/cancel, completion, logging,
    `list_changed`; модуль `charon-mcp-transport-http`; Cucumber `features/protocol`.
 3. **Безопасность и сборка**: конвейер перехватчиков, scopes на инструменты, постоянный ключ JWT, модули `security`,
    `autoconfigure`/`starter`; E2E с MCP Java SDK и Inspector.
 
 Отличия от раздела 2.3 в первом PR: описания полей задаёт `@JsonPropertyDescription` (в `api` нет зависимости от
-Swagger); `requiredScopes`, прогресс, отмена и `CompletionProvider` добавятся в SPI вместе с их реализацией.
+Swagger); `requiredScopes` добавятся в SPI вместе с их реализацией. Во втором PR не
+сделано возобновление потоков по `Last-Event-ID` (в спецификации — MAY); подписки на ресурсы и их `list_changed`
+появятся на этапе 3 вместе с `WatchService`.
 
 План — восемь этапов. Этап 0 (уязвимости) стоит сделать сразу на текущем коде, остальные — по порядку.
 

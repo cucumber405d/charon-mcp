@@ -3,7 +3,7 @@
 ## Overview
 
 ```
-MCP client ──HTTP──▶ Security filter chains ──▶ McpRpcController ──▶ McpDispatcher (JSON-RPC 2.0)
+MCP client ──HTTP──▶ Security filter chains ──▶ McpHttpController ─▶ McpDispatcher (JSON-RPC 2.0)
 (Inspector, Claude)   (none | api-key | oauth)   HTTP only              │ finds the McpMethodHandler by method name
                                                                         ├─▶ ListHandler, ToolsCallHandler ─▶ ToolRegistry ─────▶ McpTool beans
                                                                         ├─▶ ResourcesReadHandler ──────────▶ ResourceRegistry ─▶ ResourceProvider beans
@@ -13,11 +13,12 @@ MCP client ──HTTP──▶ Security filter chains ──▶ McpRpcController
 | Maven module | Content | Depends on |
 |---|---|---|
 | `charon-parent` (root `pom.xml`) | Versions, plugin configuration, module list | |
-| `charon-mcp-api` | SPI for capabilities: `McpTool`, `ResourceProvider`, `PromptProvider`, `ArgumentResolver`, content and error model | Jackson annotations only |
-| `charon-mcp-core` | Engine: JSON-RPC dispatch, method handlers, registries, JSON Schema generation and validation, pagination | api; no Spring, no HTTP |
-| `charon-server` | The runnable server: HTTP endpoint, security, file capability, YAML prompts, wiring | api, core |
+| `charon-mcp-api` | SPI for capabilities: `McpTool`, `ResourceProvider`, `PromptProvider`, `ArgumentResolver`, `CompletionProvider`, content and error model | Jackson annotations only |
+| `charon-mcp-core` | Engine: JSON-RPC dispatch, method handlers, registries, sessions, JSON Schema generation and validation, pagination | api; no Spring, no HTTP |
+| `charon-mcp-transport-http` | Streamable HTTP: `McpHttpController`, SSE, session and version headers, `Origin` check | core, Spring MVC |
+| `charon-server` | The runnable server: security, file capability, YAML prompts, wiring | all of the above |
 
-Transport, security and the capabilities become modules of their own in the next steps of the
+Security and the capabilities become modules of their own in the next steps of the
 [improvement plan](plan/2026-12-29-improvement-plan.md); the package rules below already enforce these boundaries.
 
 ## Adding a capability
@@ -47,6 +48,8 @@ class GreetTool implements McpTool<GreetTool.Input, GreetTool.Output> {
   other Jakarta Validation constraints (`@Min`, `@Size`, `@Pattern`) are published as well.
 - `outputType()` is `Void.class` for tools that return only text.
 - A failure the model should know about is a `ToolException` (or any `ClientSafeException`).
+- `ToolContext` gives access to the caller, progress reports, log messages for the client and the cancellation token;
+  a long-running tool must check the token or register `onCancel`.
 - If `mcp.tools.allowed` is not empty, the new tool must be added there.
 
 Resources work the same way with `ResourceProvider` (one provider per URI prefix), prompts with `PromptProvider`;
@@ -57,8 +60,7 @@ an `ArgumentResolver` derives additional template variables for the YAML prompts
 
 | Package | Responsibility |
 |---|---|
-| `controller` | `McpRpcController`: `POST /mcp` passes a message to the dispatcher; `GET /mcp` opens an SSE stream |
-| `capability.fs` | File tools, the resources `mcp://fs/{path}` and the argument resolver for prompts |
+| `capability.fs` | File tools, the resources `mcp://fs/{path}`, the argument resolver for prompts and path completion |
 | `capability.ping` | The tool `ping` |
 | `sandbox` | File access inside one root directory: path normalisation, protection against path traversal and symbolic links, extension allow-list, size limit, client-safe exceptions |
 | `prompt` | Prompts from YAML files: load, convert and validate arguments, render |
@@ -69,7 +71,7 @@ an `ArgumentResolver` derives additional template variables for the YAML prompts
 ## Request flow: `tools/call`
 
 1. The security chain for `/mcp/**` checks the request (depending on the mode).
-2. `McpRpcController` parses the body; `McpDispatcher` checks the JSON-RPC envelope and finds `ToolsCallHandler`.
+2. `McpHttpController` checks `Origin`, session and version and parses the body; `McpDispatcher` checks the JSON-RPC envelope and finds `ToolsCallHandler`.
 3. `ToolRegistry` looks the tool up and applies the policy (`mcp.tools.allowed`, `mcp.tools.denied`); an unknown or
    denied tool is a protocol error `-32602`.
 4. `ToolInvoker` validates the arguments against the input schema and binds them to the input record.
@@ -78,6 +80,27 @@ an `ArgumentResolver` derives additional template variables for the YAML prompts
 
 Notifications and responses of the client get `202` without a body. A request method sent without `id` is not
 executed.
+
+## Transport and sessions
+
+| Request | Answer |
+|---|---|
+| `POST` `initialize` | JSON and the header `Mcp-Session-Id`; a supported revision is confirmed, otherwise the latest is offered |
+| `POST` any other request | JSON; if the handler sends progress or log messages, an event stream with these messages and the result |
+| `POST` notification | `202` |
+| `GET` | Event stream for messages that belong to no request (`prompts/list_changed`), one per session |
+| `DELETE` | Ends the session (`204`), cancels its running calls |
+
+| Status | Reason |
+|---|---|
+| `400` | No JSON, invalid JSON-RPC message, missing session header, version header does not match the session |
+| `403` | `Origin` is not in `mcp.http.allowed-origins`; also protects against DNS rebinding, which CORS does not stop |
+| `404` | Session unknown, ended, or created by another caller |
+
+- Sessions live in memory (`SessionRegistry`): 30 minutes without use, at most 1000, then the least recently used ends.
+- The endpoint blocks its thread while a call or a stream is open and therefore runs on virtual threads.
+- A lost connection does not cancel a call, `notifications/cancelled` does. The cancelled request gets no result.
+- Messages for a client without an open stream wait (at most 100) until it opens one.
 
 ## Errors
 
@@ -123,7 +146,7 @@ The web-app chain has no matcher and therefore must come last; a regression test
 | Unit | `*Test` next to the code | Engine (dispatcher, handlers, registries, schemas, pagination), sandbox (incl. symbolic links), prompts |
 | Protocol (MockMvc) | `controller/*Test` | JSON-RPC errors, `isError`, schema validation of arguments, no data in logs |
 | MCP contract | `McpProtocolSchemaTest` | Every response against the official MCP JSON Schema 2025-11-25 (`src/test/resources/mcp-schema`) |
-| BDD | `src/test/resources/features`, `*CucumberTest` | Sandbox and tool registry behaviour in Gherkin |
+| BDD | `src/test/resources/features`, `*CucumberTest` | Protocol over HTTP against the running server (`features/protocol`, every message validated against the MCP schema), sandbox, tool registry |
 | Architecture | `ArchitectureTest` | api is plain Java, core knows neither Spring nor the server, capabilities see only the SPI, no package cycles, no standard streams, no field injection, no generic exceptions |
 | Coverage | JaCoCo, `jacoco.minimum.line.coverage` per module | Line coverage gate (core 80 %, server 75 %), raised stage by stage |
 
@@ -131,8 +154,9 @@ The web-app chain has no matcher and therefore must come last; a regression test
 
 - The JWT signing key is created in memory at start: tokens do not survive a restart.
 - Issuer and redirect URIs are fixed to `localhost` (local development).
-- `GET /mcp` sends one `ready` event; server-initiated messages are not implemented.
-- Sessions are not stored: every response carries an `Mcp-Session-Id`, but it is never checked; `DELETE` is missing.
+- Streams cannot be resumed with `Last-Event-ID`; the server sends no requests to the client (elicitation, sampling).
+- `resources/subscribe` and `resources/list_changed` follow with the file watcher in stage 3.
+- Sessions are not shared between instances of the server.
 - `resources/list` shows only the root directory of the sandbox; `fs.list_files` and `fs.list_resources` show the others.
 - Risk levels are declared per tool but do not trigger an approval step yet.
 
