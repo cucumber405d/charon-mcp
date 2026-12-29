@@ -1,0 +1,19 @@
+@startuml
+left to right direction
+skinparam defaultTextAlignment center
+skinparam rectangle {
+  BackgroundColor #E8F0F3
+  BorderColor #17414F
+}
+rectangle "100\nнаблюдение" as A
+rectangle "200\nжурнал" as B
+rectangle "300\nправа" as C
+rectangle "400\nсогласие" as D
+rectangle "проверка\nаргументов" as E
+rectangle "инструмент" as F #FFF7E0
+A --> B
+B --> C
+C --> D
+D --> E
+E --> F
+@enduml

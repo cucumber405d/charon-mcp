@@ -1,0 +1,17 @@
+@startuml
+left to right direction
+skinparam defaultTextAlignment center
+skinparam rectangle {
+  BackgroundColor #E8F0F3
+  BorderColor #17414F
+}
+rectangle "Тег\nv1.0.0-rc.1" as A #FFF7E0
+rectangle "Версия\nиз тега" as B
+rectangle "Все тесты" as C
+rectangle "Образ\nв ghcr.io" as D
+rectangle "Выпуск\nна GitHub:\njar и OpenAPI" as E
+A --> B
+B --> C
+C --> D
+D --> E
+@enduml

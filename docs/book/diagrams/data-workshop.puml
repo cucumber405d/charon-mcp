@@ -1,0 +1,53 @@
+@startuml
+hide circle
+hide methods
+left to right direction
+skinparam class {
+  BackgroundColor #E8F0F3
+  BorderColor #17414F
+  HeaderBackgroundColor #D3E3E9
+}
+entity customer {
+  * id
+  --
+  full_name (личные)
+  email (личные)
+  phone (личные)
+  birth_date (личные)
+  city
+  created_at
+}
+entity customer_order {
+  * id
+  --
+  customer_id
+  status
+  ordered_at
+  due_date
+}
+entity order_item {
+  * order_id
+  * line
+  --
+  product_id
+  quantity
+  unit_price
+}
+entity product {
+  * id
+  --
+  name
+  category
+  list_price
+}
+entity stock {
+  * product_id
+  --
+  quantity
+  reorder_at
+}
+customer ||--o{ customer_order
+customer_order ||--o{ order_item
+product ||--o{ order_item
+product ||--o| stock
+@enduml

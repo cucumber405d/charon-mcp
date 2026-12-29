@@ -1,0 +1,17 @@
+@startuml
+left to right direction
+skinparam defaultTextAlignment center
+skinparam rectangle {
+  BackgroundColor #E8F0F3
+  BorderColor #17414F
+}
+rectangle "Модульные\nтесты\nодин класс" as A
+rectangle "Сценарии\nмодуля\nс настоящей базой\nи почтой" as B
+rectangle "Сценарии\nпротокола\nсервер на\nсвободном порту" as C
+rectangle "Готовая\nпрограмма\nс чужими\nклиентами" as D
+rectangle "Образ\nконтейнера\nв Compose" as E
+A --> B
+B --> C
+C --> D
+D --> E
+@enduml

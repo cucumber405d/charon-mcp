@@ -1,0 +1,22 @@
+@startuml
+left to right direction
+skinparam defaultTextAlignment center
+skinparam ranksep 45
+skinparam rectangle {
+  BackgroundColor #E8F0F3
+  BorderColor #17414F
+}
+rectangle "Человек" as U #FFF7E0
+rectangle "Клиент" as C
+rectangle "Языковая\nмодель" as M
+rectangle "Charon" as S
+rectangle "Файлы" as F
+rectangle "PostgreSQL" as D
+rectangle "Почта" as P
+U --> C : задача,\nсогласие
+C --> M : текст
+C --> S : MCP
+S --> F
+S --> D
+S --> P
+@enduml

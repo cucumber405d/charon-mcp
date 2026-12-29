@@ -1,0 +1,17 @@
+@startuml
+left to right direction
+skinparam defaultTextAlignment center
+skinparam rectangle {
+  BackgroundColor #E8F0F3
+  BorderColor #17414F
+}
+rectangle "Клиент\nна компьютере" as C #FFF7E0
+rectangle "server\nCharon" as S
+rectangle "postgres\nбаза мастерской" as P
+rectangle "migrate\nFlyway" as M
+rectangle "mail\nпочта для проб" as G
+C --> S : 8080
+S --> P : SQL
+S --> G : IMAP, SMTP
+M --> P : миграции
+@enduml

@@ -1,0 +1,22 @@
+@startuml
+left to right direction
+skinparam defaultTextAlignment center
+skinparam rectangle {
+  BackgroundColor #E8F0F3
+  BorderColor #17414F
+}
+rectangle "Запрос POST" as P #FFF7E0
+rectangle "Origin\nразрешён?" as O
+rectangle "Верный\nJSON?" as J
+rectangle "Какое\nпоколение?" as E
+rectangle "Без сессии:\nсверить заголовки" as M
+rectangle "С сессией:\nнайти её" as L
+rectangle "Диспетчер" as D
+P --> O
+O --> J
+J --> E
+E --> M
+E --> L
+M --> D
+L --> D
+@enduml

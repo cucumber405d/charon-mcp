@@ -1,0 +1,20 @@
+@startuml
+left to right direction
+hide circle
+hide empty members
+skinparam class {
+  BackgroundColor #E8F0F3
+  BorderColor #17414F
+}
+interface "McpTool" as Tool
+interface "ResourceProvider" as Res
+interface "PromptProvider" as Prompt
+interface "ArgumentResolver" as Arg
+interface "CompletionProvider" as Comp
+class "Модуль возможности" as Cap
+Tool <|.. Cap
+Res <|.. Cap
+Comp <|.. Cap
+Prompt <|.. Cap
+Arg <|.. Cap
+@enduml

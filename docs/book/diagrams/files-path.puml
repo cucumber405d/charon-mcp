@@ -1,0 +1,21 @@
+@startuml
+left to right direction
+skinparam defaultTextAlignment center
+skinparam rectangle {
+  BackgroundColor #E8F0F3
+  BorderColor #17414F
+}
+rectangle "sandbox/docs/a.md" as A #FFF7E0
+rectangle "Есть ли\nтакой корень?" as B
+rectangle "Путь внутри\nкорня?" as C
+rectangle "Ссылки\nне ведут\nнаружу?" as D
+rectangle "Можно ли\nизменять?" as E
+rectangle "Разрешён\nли тип?" as F
+rectangle "Действие\nс файлом" as G #FFF7E0
+A --> B
+B --> C
+C --> D
+D --> E
+E --> F
+F --> G
+@enduml

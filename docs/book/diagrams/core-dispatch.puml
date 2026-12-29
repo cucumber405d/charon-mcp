@@ -1,0 +1,17 @@
+@startuml
+left to right direction
+skinparam defaultTextAlignment center
+skinparam rectangle {
+  BackgroundColor #E8F0F3
+  BorderColor #17414F
+}
+rectangle "Транспорт" as T #FFF7E0
+rectangle "McpDispatcher" as D
+rectangle "Обработчик\nметода" as H
+rectangle "Реестр" as R
+rectangle "Модуль\nвозможности" as C #FFF7E0
+T --> D : сообщение JSON
+D --> H : параметры
+H --> R : что есть и кому видно
+R --> C : вызов через SPI
+@enduml

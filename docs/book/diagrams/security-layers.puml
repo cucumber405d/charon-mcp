@@ -1,0 +1,22 @@
+@startuml
+left to right direction
+skinparam defaultTextAlignment center
+skinparam ranksep 30
+skinparam rectangle {
+  BackgroundColor #E8F0F3
+  BorderColor #17414F
+}
+rectangle "Origin" as A
+rectangle "Вход:\nключ, токен" as B
+rectangle "Список\nинструментов" as C
+rectangle "Права\nклиента" as D
+rectangle "Согласие\nчеловека" as E #FFF7E0
+rectangle "Проверки\nмодуля" as F
+rectangle "Права во\nвнешней\nсистеме" as G
+A --> B
+B --> C
+C --> D
+D --> E
+E --> F
+F --> G
+@enduml
