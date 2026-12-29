@@ -9,7 +9,8 @@ rm -rf "$sources" build/images
 mkdir -p "$sources"
 
 # Фрагменты кода берутся из той версии проекта, на которую ведут ссылки
-git rev-parse -q --verify "$revision^{commit}" > /dev/null || git fetch -q --depth 1 origin tag "$revision"
+git rev-parse -q --verify "$revision^{commit}" > /dev/null || git fetch -q --depth 1 origin tag "$revision" 2> /dev/null \
+  || git fetch -q --depth 1 origin "$revision"
 git -C "$(git rev-parse --show-toplevel)" archive "$revision" | tar -x -C "$sources"
 
 export BUNDLE_PATH=build/gems BUNDLE_SILENCE_ROOT_WARNING=1

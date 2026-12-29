@@ -44,12 +44,15 @@ Prometheus читает метрики по адресу `/actuator/prometheus` 
 [#observability-logs]
 ==== Журналы
 
-Каждое событие сервер пишет в стандартный вывод дважды: обычной строкой для человека и строкой JSON для программы.
-В строке JSON есть время, уровень, источник, текст и номер трассировки.
+Каждое событие сервер пишет в стандартный вывод одной строкой JSON.
+В ней есть время, уровень, источник, текст и номер трассировки.
 
-snippet::charon-server/src/main/resources/logback-spring.xml[4-26,xml]
+snippet::charon-server/src/main/resources/logback-spring.xml[8-30,xml]
 
-Два журнала предназначены для людей, которые ищут не сбой, а действие.
+С профилем `debug` вместо JSON печатаются обычные строки: их удобнее читать человеку.
+Те же записи обычными строками попадают в файл `spring.log`, по умолчанию во временном каталоге.
+
+Журнал `charon.audit` предназначен для людей, которые ищут не сбой, а действие.
 
 [#tab-observability-logs]
 .Записи журнала `charon.audit`
@@ -104,7 +107,7 @@ snippet::charon-server/src/main/resources/logback-spring.xml[4-26,xml]
 
 Сквозной тест вызывает инструмент и убеждается, что вызов виден в журнале и метриках, а содержимое файла — нет.
 
-snippet::charon-e2e/src/test/java/de/ibikus/appa/charon/e2e/JavaSdkIT.java[159-170]
+snippet::charon-e2e/src/test/java/de/ibikus/appa/charon/e2e/JavaSdkIT.java[165-176]
 
 [#observability-problems]
 === Проблемы и решения
