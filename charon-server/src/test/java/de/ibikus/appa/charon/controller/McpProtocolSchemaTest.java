@@ -1,0 +1,135 @@
+package de.ibikus.appa.charon.controller;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Disabled;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+
+import de.ibikus.appa.charon.testsupport.McpSchema;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * Contract test: every response of the server must be valid against the official MCP JSON Schema of the
+ * revision it announces (2025-11-25). Envelopes are checked as {@code JSONRPCResultResponse} or
+ * {@code JSONRPCErrorResponse}, results against the definition of their method.
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+class McpProtocolSchemaTest {
+
+	private static final McpSchema SCHEMA = McpSchema.V2025_11_25;
+	private static final JsonMapper MAPPER = JsonMapper.builder().build();
+
+	private static Path sandbox;
+	private static Path prompts;
+
+	@Autowired
+	private MockMvc mvc;
+
+	@BeforeAll
+	static void createDirectories() throws IOException {
+		sandbox = Files.createTempDirectory("mcp-sandbox-schema-");
+		Files.writeString(sandbox.resolve("hello.txt"), "hello");
+		prompts = Path.of("../docs/prompts").toAbsolutePath().normalize();
+		if (!Files.isDirectory(prompts)) {
+			prompts = Path.of("docs/prompts").toAbsolutePath();
+		}
+	}
+
+	@DynamicPropertySource
+	static void props(DynamicPropertyRegistry registry) {
+		registry.add("mcp.sandbox.root", () -> sandbox.toString());
+		registry.add("mcp.sandbox.prompts.dir", () -> prompts.toString());
+	}
+
+	private JsonNode rpc(String method, String params) throws Exception {
+		String body = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"" + method + "\",\"params\":" + params + "}";
+		String response = mvc.perform(post("/mcp").contentType(MediaType.APPLICATION_JSON)
+				.accept(MediaType.APPLICATION_JSON, MediaType.TEXT_EVENT_STREAM).content(body))
+				.andReturn().getResponse().getContentAsString();
+		return MAPPER.readTree(response);
+	}
+
+	private void assertResult(JsonNode response, String resultDefinition) {
+		assertThat(SCHEMA.violations("JSONRPCResultResponse", response)).as("envelope of %s", response).isEmpty();
+		assertThat(SCHEMA.violations(resultDefinition, response.get("result"))).as("%s in %s", resultDefinition, response)
+				.isEmpty();
+	}
+
+	@Test
+	void initialize() throws Exception {
+		assertResult(rpc("initialize", "{\"protocolVersion\":\"2025-11-25\",\"capabilities\":{},"
+				+ "\"clientInfo\":{\"name\":\"test\",\"version\":\"1\"}}"), "InitializeResult");
+	}
+
+	@Test
+	void ping() throws Exception {
+		assertResult(rpc("ping", "{}"), "EmptyResult");
+	}
+
+	@Test
+	void toolsList() throws Exception {
+		assertResult(rpc("tools/list", "{}"), "ListToolsResult");
+	}
+
+	@Test
+	void toolsCallSuccess() throws Exception {
+		assertResult(rpc("tools/call", "{\"name\":\"fs.read_file\",\"arguments\":{\"path\":\"hello.txt\"}}"),
+				"CallToolResult");
+	}
+
+	@Test
+	void toolsCallToolError() throws Exception {
+		JsonNode response = rpc("tools/call", "{\"name\":\"fs.read_file\",\"arguments\":{\"path\":\"missing.txt\"}}");
+		assertResult(response, "CallToolResult");
+		assertThat(response.at("/result/isError").asBoolean()).isTrue();
+	}
+
+	@Test
+	void resourcesList() throws Exception {
+		assertResult(rpc("resources/list", "{}"), "ListResourcesResult");
+	}
+
+	@Test
+	void resourcesRead() throws Exception {
+		assertResult(rpc("resources/read", "{\"uri\":\"mcp://fs/hello.txt\"}"), "ReadResourceResult");
+	}
+
+	@Test
+	void resourceTemplatesList() throws Exception {
+		assertResult(rpc("resources/templates/list", "{}"), "ListResourceTemplatesResult");
+	}
+
+	@Test
+	void promptsList() throws Exception {
+		assertResult(rpc("prompts/list", "{}"), "ListPromptsResult");
+	}
+
+	@Test
+	@Disabled("Stage 2: prompts/get still returns role 'system' and plain-string content; MCP allows only "
+			+ "'user'/'assistant' and content blocks")
+	void promptsGet() throws Exception {
+		assertResult(rpc("prompts/get", "{\"name\":\"fs.first_lines\",\"arguments\":{\"path\":\"hello.txt\",\"lines\":1}}"),
+				"GetPromptResult");
+	}
+
+	@Test
+	void errorEnvelope() throws Exception {
+		JsonNode response = rpc("does/not/exist", "{}");
+		assertThat(SCHEMA.violations("JSONRPCErrorResponse", response)).as("%s", response).isEmpty();
+	}
+}

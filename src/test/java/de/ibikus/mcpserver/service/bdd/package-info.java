@@ -1,1 +1,0 @@
-package de.ibikus.mcpserver.service.bdd;
