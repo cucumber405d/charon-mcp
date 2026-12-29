@@ -21,6 +21,8 @@ public class McpException extends RuntimeException implements ClientSafeExceptio
 
 	/** From MCP 2026-07-28: the HTTP headers and the body contradict each other. */
 	public static final int HEADER_MISMATCH = -32020;
+	/** From MCP 2026-07-28: the client has not declared an ability that the request needs. */
+	public static final int MISSING_CLIENT_CAPABILITY = -32021;
 	/** From MCP 2026-07-28: the client asks for a revision the server does not speak. */
 	public static final int UNSUPPORTED_PROTOCOL_VERSION = -32022;
 

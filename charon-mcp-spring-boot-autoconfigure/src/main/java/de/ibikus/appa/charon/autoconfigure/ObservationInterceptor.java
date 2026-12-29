@@ -1,7 +1,7 @@
 package de.ibikus.appa.charon.autoconfigure;
 
 import de.ibikus.appa.charon.api.error.McpException;
-import de.ibikus.appa.charon.core.tool.CallToolResult;
+import de.ibikus.appa.charon.core.tool.ToolOutcome;
 import de.ibikus.appa.charon.core.tool.ToolCall;
 import de.ibikus.appa.charon.core.tool.ToolInterceptor;
 import io.micrometer.observation.Observation;
@@ -17,14 +17,14 @@ final class ObservationInterceptor implements ToolInterceptor {
 	}
 
 	@Override
-	public CallToolResult intercept(ToolCall call, Chain chain) {
+	public ToolOutcome intercept(ToolCall call, Chain chain) {
 		Observation observation = Observation.createNotStarted("mcp.tool.call", registry)
 				.contextualName("tool " + call.tool().name()).lowCardinalityKeyValue("tool", call.tool().name())
 				.lowCardinalityKeyValue("outcome", "failed");
 		return observation.observe(() -> {
 			try {
-				CallToolResult result = chain.proceed(call);
-				observation.lowCardinalityKeyValue("outcome", result.isError() ? "error" : "ok");
+				ToolOutcome result = chain.proceed(call);
+				observation.lowCardinalityKeyValue("outcome", result.label());
 				return result;
 			} catch (McpException e) {
 				observation.lowCardinalityKeyValue("outcome", "denied");

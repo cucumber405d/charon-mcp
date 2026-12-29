@@ -17,12 +17,12 @@ public final class AuditInterceptor implements ToolInterceptor {
 	private static final Logger log = LoggerFactory.getLogger("charon.audit");
 
 	@Override
-	public CallToolResult intercept(ToolCall call, Chain chain) {
+	public ToolOutcome intercept(ToolCall call, Chain chain) {
 		long start = System.nanoTime();
 		String outcome = "failed";
 		try {
-			CallToolResult result = chain.proceed(call);
-			outcome = result.isError() ? "error" : "ok";
+			ToolOutcome result = chain.proceed(call);
+			outcome = result.label();
 			return result;
 		} catch (McpException e) {
 			outcome = "denied";

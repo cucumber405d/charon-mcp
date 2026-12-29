@@ -12,12 +12,12 @@ public interface ToolInterceptor {
 	 * Calls {@link Chain#proceed} to go on, or returns its own result. A thrown
 	 * {@link de.ibikus.appa.charon.api.error.McpException} becomes a protocol error.
 	 */
-	CallToolResult intercept(ToolCall call, Chain chain);
+	ToolOutcome intercept(ToolCall call, Chain chain);
 
 	/** The rest of the pipeline. */
 	@FunctionalInterface
 	interface Chain {
 
-		CallToolResult proceed(ToolCall call);
+		ToolOutcome proceed(ToolCall call);
 	}
 }

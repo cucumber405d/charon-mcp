@@ -14,6 +14,7 @@ import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
 
 public class ProtocolSteps {
 
@@ -36,6 +37,50 @@ public class ProtocolSteps {
 	@Given("a client of revision {string}")
 	public void aClientOfRevision(String revision) {
 		client = McpTestClient.modern(ProtocolServer.port(), revision);
+	}
+
+	@Given("a client with a session that can ask its user")
+	public void aClientWithASessionThatCanAsk() throws Exception {
+		client.capabilities = "{\"elicitation\":{\"form\":{}}}";
+		aClientWithASession();
+	}
+
+	@Given("a client of revision {string} that can ask its user")
+	public void aClientOfRevisionThatCanAsk(String revision) {
+		aClientOfRevision(revision);
+		client.capabilities = "{\"elicitation\":{}}";
+	}
+
+	@Given("the user will answer {string}")
+	public void theUserWillAnswer(String action) {
+		client.answer = "{\"action\":\"" + action + "\"}";
+	}
+
+	/** Without a session: the same call again, with the answer and the state of the last result. */
+	@When("the client repeats {string} with the answer {string} and:")
+	public void theClientRepeats(String method, String action, String params) throws Exception {
+		ObjectNode repeated = (ObjectNode) McpTestClient.MAPPER.readTree(params);
+		repeated.put("requestState", reply.last().at("/result/requestState").asString());
+		repeated.putObject("inputResponses").putObject("approval").put("action", action);
+		theClientRequestsWith(method, repeated.toString());
+	}
+
+	@Then("the client was asked {string}")
+	public void theClientWasAsked(String text) {
+		JsonNode request = client.isModern() ? reply.last().at("/result/inputRequests/approval")
+				: reply.messages().getFirst();
+		assertThat(request.get("method").asString()).isEqualTo("elicitation/create");
+		assertThat(request.at("/params/message").asString()).contains(text);
+	}
+
+	@Then("the sandbox contains no {string}")
+	public void theSandboxContainsNo(String path) {
+		assertThat(ProtocolServer.SANDBOX.resolve(path)).doesNotExist();
+	}
+
+	@Then("the sandbox still contains {string}")
+	public void theSandboxStillContains(String path) {
+		assertThat(ProtocolServer.SANDBOX.resolve(path)).exists();
 	}
 
 	@Given("the client accepts only JSON")

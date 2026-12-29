@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Queue;
+import java.util.concurrent.CompletableFuture;
 
 import de.ibikus.appa.charon.api.tool.LogLevel;
 import tools.jackson.databind.JsonNode;
@@ -27,8 +28,11 @@ public final class McpSession {
 	private final String id;
 	private final String protocolVersion;
 	private final String owner;
+	private final ObjectNode clientCapabilities;
 
 	private final Map<JsonNode, CancellationSource> running = new HashMap<>();
+	/** Requests of the server the client has not answered yet. */
+	private final Map<JsonNode, CompletableFuture<ObjectNode>> asked = new HashMap<>();
 	private final Queue<ObjectNode> outbox = new ArrayDeque<>();
 	/** Canonical URI to the URI the client uses. */
 	private final Map<String, String> subscriptions = new HashMap<>();
@@ -38,10 +42,11 @@ public final class McpSession {
 	private int stream;
 
 	/** @param owner name of the authenticated caller, {@code null} without authentication */
-	McpSession(String id, String protocolVersion, String owner) {
+	McpSession(String id, String protocolVersion, String owner, ObjectNode clientCapabilities) {
 		this.id = id;
 		this.protocolVersion = protocolVersion;
 		this.owner = owner;
+		this.clientCapabilities = clientCapabilities;
 	}
 
 	public String id() {
@@ -51,6 +56,11 @@ public final class McpSession {
 	/** The revision negotiated in {@code initialize}. */
 	public String protocolVersion() {
 		return protocolVersion;
+	}
+
+	/** What the client has declared in {@code initialize}. */
+	public ObjectNode clientCapabilities() {
+		return clientCapabilities;
 	}
 
 	String owner() {
@@ -78,6 +88,28 @@ public final class McpSession {
 
 	public synchronized void end(JsonNode requestId) {
 		running.remove(requestId);
+	}
+
+	/** Registers a request of the server before it is sent; {@link #forgetResponse} must follow. */
+	public synchronized CompletableFuture<ObjectNode> expectResponse(JsonNode requestId) {
+		CompletableFuture<ObjectNode> response = new CompletableFuture<>();
+		asked.put(requestId, response);
+		return response;
+	}
+
+	public synchronized void forgetResponse(JsonNode requestId) {
+		asked.remove(requestId);
+	}
+
+	/** Takes a response of the client; one that nobody waits for is ignored. */
+	public void respond(ObjectNode response) {
+		CompletableFuture<ObjectNode> waiting;
+		synchronized (this) {
+			waiting = asked.get(response.path("id"));
+		}
+		if (waiting != null) {
+			waiting.complete(response);
+		}
 	}
 
 	/** Cancels a running request; unknown ids are ignored, the request may just have finished. */

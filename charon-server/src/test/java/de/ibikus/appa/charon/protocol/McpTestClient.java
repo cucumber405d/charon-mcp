@@ -20,6 +20,7 @@ import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 
 import de.ibikus.appa.charon.testsupport.McpSchema;
 import tools.jackson.databind.JsonNode;
@@ -39,13 +40,15 @@ final class McpTestClient {
 			"PromptListChangedNotification",
 			"notifications/resources/list_changed", "ResourceListChangedNotification", "notifications/resources/updated",
 			"ResourceUpdatedNotification", "notifications/subscriptions/acknowledged",
-			"SubscriptionsAcknowledgedNotification");
+			"SubscriptionsAcknowledgedNotification", "elicitation/create", "ElicitRequest", "notifications/cancelled",
+			"CancelledNotification");
 	private static final Map<String, String> MODERN_RESULTS = Map.of("server/discover", "DiscoverResult", "tools/list",
 			"ListToolsResult", "tools/call", "CallToolResult", "resources/list", "ListResourcesResult",
 			"resources/templates/list", "ListResourceTemplatesResult", "resources/read", "ReadResourceResult",
 			"prompts/list", "ListPromptsResult", "prompts/get", "GetPromptResult", "completion/complete",
 			"CompleteResult");
-	private static final Map<Integer, String> MODERN_ERRORS = Map.of(-32020, "HeaderMismatchError", -32022,
+	private static final Map<Integer, String> MODERN_ERRORS = Map.of(-32020, "HeaderMismatchError", -32021,
+			"MissingRequiredClientCapabilityError", -32022,
 			"UnsupportedProtocolVersionError");
 
 	record Reply(int status, String contentType, String session, List<JsonNode> messages) {
@@ -61,6 +64,10 @@ final class McpTestClient {
 	private final String modernRevision;
 	/** Sent with every request, {@code null} to leave out a header; scenarios change them. */
 	final Map<String, String> headers = new LinkedHashMap<>();
+	/** What the client declares, JSON. */
+	String capabilities = "{}";
+	/** What the user answers to questions during a call with a session, an {@code ElicitResult}. */
+	String answer;
 
 	private McpTestClient(int port, String modernRevision) {
 		this.uri = URI.create("http://localhost:" + port + "/mcp");
@@ -82,7 +89,7 @@ final class McpTestClient {
 
 	Reply initialize(String version) throws Exception {
 		Reply reply = post("{\"jsonrpc\":\"2.0\",\"id\":0,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\""
-				+ version + "\",\"capabilities\":{},\"clientInfo\":{\"name\":\"bdd\",\"version\":\"1\"}}}");
+				+ version + "\",\"capabilities\":" + capabilities + ",\"clientInfo\":{\"name\":\"bdd\",\"version\":\"1\"}}}");
 		if (reply.session() != null) {
 			headers.put("Mcp-Session-Id", reply.session());
 			headers.put("MCP-Protocol-Version", reply.last().at("/result/protocolVersion").asString());
@@ -96,8 +103,26 @@ final class McpTestClient {
 	}
 
 	CompletableFuture<Reply> requestAsync(int id, String method, String params) {
-		return http.sendAsync(httpRequest(id, method, params), HttpResponse.BodyHandlers.ofString())
-				.thenApply(response -> reply(response, method));
+		return http.sendAsync(httpRequest(id, method, params), HttpResponse.BodyHandlers.ofLines())
+				.thenApplyAsync(response -> reply(response,
+						response.body().peek(this::answerQuestion).collect(Collectors.joining("\n")), method));
+	}
+
+	private void answerQuestion(String line) {
+		if (answer == null || !line.startsWith("data:")) {
+			return;
+		}
+		JsonNode message = MAPPER.readTree(line.substring(5));
+		if (message.has("id") && message.has("method")) {
+			ObjectNode response = MAPPER.createObjectNode().put("jsonrpc", "2.0");
+			response.set("id", message.get("id"));
+			response.set("result", MAPPER.readTree(answer));
+			try {
+				assertThat(post(response.toString()).status()).isEqualTo(202);
+			} catch (Exception e) {
+				throw new IllegalStateException(e);
+			}
+		}
 	}
 
 	/** Sends a request, waits for the first bytes of the event stream and closes the connection. */
@@ -116,7 +141,7 @@ final class McpTestClient {
 		if (modernRevision != null) {
 			ObjectNode meta = all.withObject("/_meta");
 			meta.put(META + "protocolVersion", modernRevision);
-			meta.putObject(META + "clientCapabilities");
+			meta.set(META + "clientCapabilities", MAPPER.readTree(capabilities));
 			derived.put("MCP-Protocol-Version", modernRevision);
 			derived.put("Mcp-Method", method);
 			String name = all.path(method.equals("resources/read") ? "uri" : "name").asString(null);
@@ -131,11 +156,14 @@ final class McpTestClient {
 	/** Sends the body as it is. */
 	Reply post(String body) throws Exception {
 		Map<String, String> derived = modernRevision == null ? Map.of() : Map.of("MCP-Protocol-Version", modernRevision);
-		return reply(http.send(post(body, derived), HttpResponse.BodyHandlers.ofString()), null);
+		HttpResponse<String> response = http.send(post(body, derived), HttpResponse.BodyHandlers.ofString());
+		return reply(response, response.body(), null);
 	}
 
 	Reply delete() throws IOException, InterruptedException {
-		return reply(http.send(builder(Map.of()).DELETE().build(), HttpResponse.BodyHandlers.ofString()), null);
+		HttpResponse<String> response = http.send(builder(Map.of()).DELETE().build(),
+				HttpResponse.BodyHandlers.ofString());
+		return reply(response, response.body(), null);
 	}
 
 	/** Opens the stream for messages that belong to no request and collects them. */
@@ -172,16 +200,16 @@ final class McpTestClient {
 		return builder;
 	}
 
-	private Reply reply(HttpResponse<String> response, String method) {
+	private Reply reply(HttpResponse<?> response, String body, String method) {
 		String type = response.headers().firstValue("Content-Type").orElse("");
 		List<JsonNode> messages;
 		if (type.startsWith("text/event-stream")) {
-			messages = Arrays.stream(response.body().split("\n")).filter(line -> line.startsWith("data:"))
+			messages = Arrays.stream(body.split("\n")).filter(line -> line.startsWith("data:"))
 					.map(line -> valid(MAPPER.readTree(line.substring(5)), method)).toList();
 		} else if (!type.startsWith("application/json")) {
 			messages = List.of();
 		} else {
-			messages = List.of(valid(MAPPER.readTree(response.body()), method));
+			messages = List.of(valid(MAPPER.readTree(body), method));
 		}
 		return new Reply(response.statusCode(), type, response.headers().firstValue("Mcp-Session-Id").orElse(null),
 				messages);
@@ -203,7 +231,8 @@ final class McpTestClient {
 			check(modern, definition, message);
 		}
 		if (modern && message.has("result") && MODERN_RESULTS.containsKey(method)) {
-			check(true, MODERN_RESULTS.get(method), message.get("result"));
+			boolean asks = message.at("/result/resultType").asString("").equals("input_required");
+			check(true, asks ? "InputRequiredResult" : MODERN_RESULTS.get(method), message.get("result"));
 		}
 		return message;
 	}

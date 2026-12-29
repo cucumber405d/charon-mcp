@@ -28,7 +28,7 @@ class McpDispatcherSessionTest {
 	private static final ServerInfo INFO = new ServerInfo("charon", null, "1");
 
 	private final McpSession session = new SessionRegistry(Duration.ofMinutes(1), 10, InstantSource.system())
-			.create("2025-11-25", null);
+			.create("2025-11-25", null, MAPPER.createObjectNode());
 	private final List<ObjectNode> sent = new ArrayList<>();
 	private Consumer<RequestContext> body = context -> {
 	};

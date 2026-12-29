@@ -53,7 +53,7 @@ public final class McpDispatcher {
 			return Optional.of(invalidRequest(message));
 		}
 		if (!request.has("method") && (request.has("result") || request.has("error"))) {
-			log.debug("Ignoring a response: the server has sent no requests");
+			context.session().ifPresent(session -> session.respond(request));
 			return Optional.empty();
 		}
 		String method = stringOrNull(request.get("method"));
@@ -115,8 +115,12 @@ public final class McpDispatcher {
 
 	/** Adds what every result of the modern era has. */
 	private void complete(ObjectNode result, McpMethodHandler handler) {
-		result.put("resultType", "complete");
 		result.withObject("/_meta").set(RequestMeta.PREFIX + "serverInfo", serverInfo.deepCopy());
+		if (result.has("resultType")) {
+			// More input is required: nothing that may be used again
+			return;
+		}
+		result.put("resultType", "complete");
 		// Always private: which entries exist can depend on the caller, and a shared cache would bypass the login
 		handler.cacheTtl().ifPresent(ttl -> result.put("ttlMs", ttl.toMillis()).put("cacheScope", "private"));
 	}

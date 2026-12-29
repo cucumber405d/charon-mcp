@@ -36,7 +36,7 @@ public final class ToolInvoker {
 		this.interceptors = List.copyOf(interceptors);
 	}
 
-	public CallToolResult invoke(String name, ObjectNode arguments, ToolContext context) {
+	public ToolOutcome invoke(String name, ObjectNode arguments, ToolContext context) {
 		RegisteredTool<?, ?> tool = registry.require(name);
 		ToolInterceptor.Chain chain = call -> execute(tool, call.arguments(), call.context());
 		for (ToolInterceptor interceptor : interceptors.reversed()) {

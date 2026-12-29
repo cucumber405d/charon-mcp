@@ -48,8 +48,10 @@ public final class SessionRegistry {
 		this.clock = clock;
 	}
 
-	public McpSession create(String protocolVersion, Principal ownerOrNull) {
-		McpSession session = new McpSession(UUID.randomUUID().toString(), protocolVersion, name(ownerOrNull));
+	/** @param clientCapabilities as declared in {@code initialize} */
+	public McpSession create(String protocolVersion, Principal ownerOrNull, ObjectNode clientCapabilities) {
+		McpSession session = new McpSession(UUID.randomUUID().toString(), protocolVersion, name(ownerOrNull),
+				clientCapabilities);
 		List<McpSession> ended = new ArrayList<>();
 		synchronized (this) {
 			sessions.values().removeIf(entry -> isExpired(entry) && ended.add(entry.session));

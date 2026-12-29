@@ -1,6 +1,9 @@
 package de.ibikus.appa.charon.transport.http;
 
 import java.io.IOException;
+import java.time.Duration;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -38,8 +41,32 @@ final class PostResponse implements MessageSink {
 		write(target -> target.send(message));
 	}
 
-	void keepAlive() {
-		write(SseStream::keepAlive);
+	/** Ends the sending of comments. */
+	interface KeepAlive extends AutoCloseable {
+		@Override
+		void close();
+	}
+
+	/**
+	 * Sends a comment at every interval until closed: only writing shows that the client has closed the connection, and
+	 * proxies close idle ones. A request that takes longer than the interval thereby gets an event stream.
+	 *
+	 * @param interval {@code null} if the client accepts no event stream
+	 */
+	KeepAlive keepAlive(Duration interval) {
+		CountDownLatch done = new CountDownLatch(1);
+		if (interval != null) {
+			Thread.ofVirtual().name("mcp-keep-alive").start(() -> {
+				try {
+					while (!done.await(interval.toNanos(), TimeUnit.NANOSECONDS)) {
+						write(SseStream::keepAlive);
+					}
+				} catch (InterruptedException e) {
+					Thread.currentThread().interrupt();
+				}
+			});
+		}
+		return done::countDown;
 	}
 
 	private void write(Write write) {

@@ -11,9 +11,10 @@ import tools.jackson.databind.JsonNode;
 /** The result of {@code tools/call} in the wire format of MCP. */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record CallToolResult(List<Content> content, JsonNode structuredContent,
-		@JsonProperty("isError") boolean isError) {
+		@JsonProperty("isError") boolean isError) implements ToolOutcome {
 
-	static CallToolResult error(String message) {
+	/** The tool has failed or was not run; the message is for the model. */
+	public static CallToolResult error(String message) {
 		return new CallToolResult(List.of(Content.text(message)), null, true);
 	}
 }

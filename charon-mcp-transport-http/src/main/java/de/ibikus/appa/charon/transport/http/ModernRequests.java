@@ -4,8 +4,6 @@ import java.io.IOException;
 import java.time.Duration;
 import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
 
 import de.ibikus.appa.charon.api.caller.Caller;
 import de.ibikus.appa.charon.api.error.McpException;
@@ -73,40 +71,20 @@ final class ModernRequests {
 		PostResponse post = new PostResponse(response, cancellation::cancel);
 		boolean streams = McpHttpController.acceptsStream(request);
 		RequestContext context = RequestContext.modern(caller, meta, streams ? post : MessageSink.NONE, cancellation);
-		CountDownLatch done = new CountDownLatch(1);
-		if (streams) {
-			Thread.ofVirtual().name("mcp-keep-alive").start(() -> keepAlive(post, done));
-		}
-		try {
+		try (var _ = post.keepAlive(streams ? keepAlive : null)) {
 			Optional<ObjectNode> result = dispatcher.dispatch(message, context);
 			int status = result.map(ModernRequests::status).orElse(HttpServletResponse.SC_OK);
 			if (status == HttpServletResponse.SC_FORBIDDEN) {
 				challenge.write(result.get());
 			}
 			post.finish(result.orElse(null), status);
-		} finally {
-			done.countDown();
-		}
-	}
-
-	/**
-	 * A request that takes longer than the interval gets an event stream: only writing shows that the client has closed
-	 * the connection, and proxies close idle ones.
-	 */
-	private void keepAlive(PostResponse post, CountDownLatch done) {
-		try {
-			while (!done.await(keepAlive.toNanos(), TimeUnit.NANOSECONDS)) {
-				post.keepAlive();
-			}
-		} catch (InterruptedException e) {
-			Thread.currentThread().interrupt();
 		}
 	}
 
 	private static int status(ObjectNode response) {
 		return switch (response.at("/error/code").asInt(0)) {
 		case McpException.METHOD_NOT_FOUND -> HttpServletResponse.SC_NOT_FOUND;
-		case McpException.INVALID_REQUEST -> HttpServletResponse.SC_BAD_REQUEST;
+		case McpException.INVALID_REQUEST, McpException.MISSING_CLIENT_CAPABILITY -> HttpServletResponse.SC_BAD_REQUEST;
 		case McpException.INSUFFICIENT_SCOPE -> HttpServletResponse.SC_FORBIDDEN;
 		default -> HttpServletResponse.SC_OK;
 		};

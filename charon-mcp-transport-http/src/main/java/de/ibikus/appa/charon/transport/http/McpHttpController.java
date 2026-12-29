@@ -102,9 +102,12 @@ public class McpHttpController {
 		// A lost connection does not cancel the request: these revisions want notifications/cancelled
 		PostResponse post = new PostResponse(response, () -> {
 		});
-		Optional<ObjectNode> result = dispatcher.dispatch(message,
-				RequestContext.of(callers.resolve(request), session.get(),
-						acceptsStream(request) ? post : MessageSink.NONE));
+		boolean streams = message.has("method") && message.has("id") && acceptsStream(request);
+		Optional<ObjectNode> result;
+		try (var _ = post.keepAlive(streams ? properties.keepAlive() : null)) {
+			result = dispatcher.dispatch(message,
+					RequestContext.of(callers.resolve(request), session.get(), streams ? post : MessageSink.NONE));
+		}
 		if (result.isPresent() && isInvalidRequest(result.get())) {
 			writeJson(response, HttpServletResponse.SC_BAD_REQUEST, result.get());
 		} else if (result.isPresent() && errorCode(result.get()) == McpException.INSUFFICIENT_SCOPE) {
@@ -169,7 +172,8 @@ public class McpHttpController {
 		}
 		if (result.has("result")) {
 			McpSession session = sessions.create(result.at("/result/protocolVersion").asString(),
-					caller.principal().orElse(null));
+					caller.principal().orElse(null),
+					message.at("/params/capabilities") instanceof ObjectNode declared ? declared : MAPPER.createObjectNode());
 			response.setHeader(SESSION_HEADER, session.id());
 		}
 		writeJson(response, HttpServletResponse.SC_OK, result);

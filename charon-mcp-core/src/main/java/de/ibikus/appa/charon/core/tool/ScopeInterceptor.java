@@ -6,7 +6,7 @@ import de.ibikus.appa.charon.api.error.McpException;
 public final class ScopeInterceptor implements ToolInterceptor {
 
 	@Override
-	public CallToolResult intercept(ToolCall call, Chain chain) {
+	public ToolOutcome intercept(ToolCall call, Chain chain) {
 		if (!call.context().hasScopes(call.tool().requiredScopes())) {
 			throw McpException.insufficientScope(call.tool().requiredScopes());
 		}

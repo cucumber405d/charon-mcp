@@ -82,15 +82,15 @@ class ToolInterceptorTest {
 
 	private CallToolResult invoke(String text, Caller caller, ToolInterceptor... interceptors) {
 		ToolRegistry registry = new ToolRegistry(List.of(tool()), name -> true, new JsonSchemaGenerator());
-		return new ToolInvoker(registry, MAPPER, List.of(interceptors)).invoke("t.echo",
+		return (CallToolResult) new ToolInvoker(registry, MAPPER, List.of(interceptors)).invoke("t.echo",
 				MAPPER.createObjectNode().put("text", text), RequestContext.of(caller, null, MessageSink.NONE));
 	}
 
 	private ToolInterceptor recording(String name) {
 		return (call, chain) -> {
 			events.add(name + " before " + call.tool().name());
-			CallToolResult result = chain.proceed(call);
-			events.add(name + " after, error=" + result.isError());
+			ToolOutcome result = chain.proceed(call);
+			events.add(name + " after, " + result.label());
 			return result;
 		};
 	}
@@ -100,7 +100,7 @@ class ToolInterceptorTest {
 		invoke("boom", Caller.UNRESTRICTED, recording("outer"), recording("inner"));
 
 		assertThat(events).containsExactly("outer before t.echo", "inner before t.echo", "tool",
-				"inner after, error=true", "outer after, error=true");
+				"inner after, error", "outer after, error");
 	}
 
 	@Test
