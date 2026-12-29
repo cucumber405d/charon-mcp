@@ -79,7 +79,7 @@ public class SandboxServiceImpl implements SandboxService {
 		Path file = resolveFile(path);
 		log.debug("Reading file: {}", path);
 		if (!Files.isRegularFile(file)) {
-			throw new SandboxFileException("File not found: " + path);
+			throw new SandboxFileNotFoundException(path);
 		}
 		try {
 			long size = Files.size(file);
@@ -104,7 +104,7 @@ public class SandboxServiceImpl implements SandboxService {
 		Path file = resolveFile(path);
 		log.debug("Writing file: {}", path);
 		if (!Files.isRegularFile(file)) {
-			throw new SandboxFileException("File not found: " + path);
+			throw new SandboxFileNotFoundException(path);
 		}
 		writeAtomically(path, file, content, true);
 	}
@@ -127,7 +127,7 @@ public class SandboxServiceImpl implements SandboxService {
 		Path file = resolveFile(path);
 		log.debug("Deleting file: {}", path);
 		if (!Files.isRegularFile(file)) {
-			throw new SandboxFileException("File not found: " + path);
+			throw new SandboxFileNotFoundException(path);
 		}
 		try {
 			Files.delete(file);

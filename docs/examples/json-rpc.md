@@ -46,7 +46,7 @@ curl -sS -X POST http://localhost:8080/mcp \
     "method": "prompts/get",
     "params": {
       "name": "fs.first_lines",
-      "arguments": { "path": "docs/prompts/sample.txt", "lines": 5 }
+      "arguments": { "path": "docs/prompts/sample.txt", "lines": "5" }
     }
   }'
 ```

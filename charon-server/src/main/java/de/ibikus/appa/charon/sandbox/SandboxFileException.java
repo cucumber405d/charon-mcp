@@ -1,6 +1,6 @@
 package de.ibikus.appa.charon.sandbox;
 
-import de.ibikus.appa.charon.error.ClientSafeException;
+import de.ibikus.appa.charon.api.error.ClientSafeException;
 
 /**
  * A file operation inside the sandbox failed (missing file, file exists, not text, I/O error).

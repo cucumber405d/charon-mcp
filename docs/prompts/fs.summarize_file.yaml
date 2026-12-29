@@ -1,15 +1,15 @@
 name: fs.summarize_file
 version: 1
-description: "Summarize a file into up to N bullet points. Expects a derived fileContent field (populated by PromptParamResolver from path or uri)."
+description: "Summarize a file into up to N bullet points."
 inputSchema:
   type: object
   properties:
     path:
       type: string
-      description: "Relative or absolute path to the file (or omit when using uri)."
+      description: "Path to the file, relative to the sandbox root"
     uri:
       type: string
-      description: "MCP resource URI (e.g. mcp://fs/...). If provided, resourceService will be used."
+      description: "MCP resource URI (e.g. mcp://fs/...)."
     maxBullets:
       type: integer
       minimum: 1
@@ -17,7 +17,7 @@ inputSchema:
   required: ["path"]
 
 messagesTemplate:
-  - role: system
+  - role: user
     content: |
       You are a concise file summarizer. Read the provided file contents and produce a short list of up to {{maxBullets}} bullet points that capture the most important facts, findings, and actions. Keep bullets short (1-2 sentences each). Preserve code snippets if present and denote them with backticks.
   - role: user

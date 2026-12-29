@@ -23,6 +23,18 @@ IoC без правок ядра. Протокол покрыт полность
 **Статус:** этап 0 — ветка `fix/stage-0-security`; этап 1 — ветка `feat/stage-1-platform`. Отличие от плана в
 этапе 1: модули `api` и `core` появятся вместе с SPI на этапе 2, пустые модули заранее не создаются.
 
+Этап 2 разбит на три PR:
+
+1. **SPI и ядро** (готово): модули `charon-mcp-api` и `charon-mcp-core`, реестры, обработчики методов, схемы из
+   Java-типов, модель ошибок, пагинация, промпты по спецификации; сервер переведён на SPI.
+2. **Протокол и транспорт**: сессии и `DELETE`, `MCP-Protocol-Version`, SSE, progress/cancel, completion, logging,
+   `list_changed`; модуль `charon-mcp-transport-http`; Cucumber `features/protocol`.
+3. **Безопасность и сборка**: конвейер перехватчиков, scopes на инструменты, постоянный ключ JWT, модули `security`,
+   `autoconfigure`/`starter`; E2E с MCP Java SDK и Inspector.
+
+Отличия от раздела 2.3 в первом PR: описания полей задаёт `@JsonPropertyDescription` (в `api` нет зависимости от
+Swagger); `requiredScopes`, прогресс, отмена и `CompletionProvider` добавятся в SPI вместе с их реализацией.
+
 План — восемь этапов. Этап 0 (уязвимости) стоит сделать сразу на текущем коде, остальные — по порядку.
 
 ---

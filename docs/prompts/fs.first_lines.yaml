@@ -1,6 +1,6 @@
 name: fs.first_lines
 version: 1
-description: "Return the first N lines of a file. Uses derived fileContent (populated by PromptParamResolver from path or uri)."
+description: "Return the first N lines of a file."
 inputSchema:
   type: object
   properties:
@@ -17,7 +17,7 @@ inputSchema:
   required: ["path"]
 
 messagesTemplate:
-  - role: system
+  - role: user
     content: |
       You are a strict file lister. When asked, return exactly the first {{lines}} lines of the provided file content. Preserve original line breaks. If the file has fewer than {{lines}} lines, return all available lines. Do not add commentary.
   - role: user
