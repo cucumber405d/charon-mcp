@@ -5,7 +5,7 @@
 === Что это такое
 
 *Направления развития* (*_roadmap_*)(((направления развития))) — список того, что проект намерен добавить.
-Ни одной из этих частей в версии `1.0.0-rc.1` нет.
+Ни одной из этих частей в версии `1.0.0` нет.
 
 [#directions-why]
 === Зачем это нужно
@@ -98,7 +98,7 @@ snippet::charon-capability-db/src/main/java/de/ibikus/appa/charon/capability/db/
 [#directions-sources]
 === Источники
 
-* https://github.com/cucumber405d/charon-mcp/tree/v1.0.0-rc.1#roadmap[Раздел Roadmap в описании проекта]
+* https://github.com/cucumber405d/charon-mcp/tree/{source-revision}#roadmap[Раздел Roadmap в описании проекта]
 * link:{src}/docs/projektbeschreibung-de.pdf[Описание целей проекта, на немецком языке]
 * {w-kubernetes}[Kubernetes]
 
