@@ -123,7 +123,7 @@ charon:
       # Tell clients about changed files
       watch: true
     db:
-      # PostgreSQL, read-only; try it with demo/workshop
+      # PostgreSQL. Reads only, unless write below is enabled; try it with demo/workshop
       enabled: ${MCP_DB_ENABLED:false}
       url: ${MCP_DB_URL:jdbc:postgresql://localhost:5433/workshop}
       # A role that has only the right to read
@@ -144,7 +144,7 @@ charon:
         password: ${MCP_DB_WRITE_PASSWORD:}
         max-rows: 100
     mail:
-      # One mailbox over IMAP, read-only
+      # One mailbox over IMAP. Reads only, unless drafts or send below are enabled
       enabled: ${MCP_MAIL_ENABLED:false}
       imap:
         host: ${MCP_MAIL_IMAP_HOST:}

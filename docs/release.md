@@ -10,7 +10,8 @@
 3. The workflow `Release` takes the version from the tag, runs all tests and publishes
    - the image `ghcr.io/cucumber405d/charon-mcp:1.0.0` (`linux/amd64`),
    - a GitHub release with the jar and `openapi.yaml`.
-4. Only after the first release: the image is private at first. In the settings of the package on GitHub make it public.
+4. The image is public at once. Check it without a login: `docker logout ghcr.io`, then
+   `docker pull ghcr.io/cucumber405d/charon-mcp:1.0.0`.
 5. Raise the version of the sources: `./mvnw versions:set -DnewVersion=1.1.0-SNAPSHOT -DgenerateBackupPoms=false`, and the default of
    `CHARON_VERSION` in `compose.yaml`.
 

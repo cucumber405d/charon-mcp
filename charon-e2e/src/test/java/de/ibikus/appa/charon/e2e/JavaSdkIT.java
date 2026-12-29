@@ -157,6 +157,12 @@ class JavaSdkIT {
 	}
 
 	@Test
+	void everyLogRecordIsWrittenOnceAsJson() throws Exception {
+		assertThat(server.output().lines().filter(line -> line.contains("Started CharonApplication"))).singleElement()
+				.asString().startsWith("{").endsWith("}");
+	}
+
+	@Test
 	void everyCallIsAuditedAndMeasuredWithoutItsArguments() throws Exception {
 		try (McpSyncClient client = McpClients.sdk(server, null).build()) {
 			client.initialize();

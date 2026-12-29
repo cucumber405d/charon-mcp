@@ -64,7 +64,7 @@ MCP client ──HTTP──▶ Security filter chains ──▶ McpHttpControlle
 | `charon-mcp-spring-boot-autoconfigure` | Collects the SPI beans, builds the engine, publishes `/mcp`; works without the security module | core, transport; security optional |
 | `charon-mcp-spring-boot-starter` | One dependency for all of the above; no code | |
 | `charon-capability-fs` | Files: tools, resources, search, change notifications; its own auto-configuration | api, Spring Boot auto-configuration |
-| `charon-capability-db` | Read-only access to PostgreSQL: query guard, masking of personal data, catalog; its own auto-configuration | api, JSqlParser, HikariCP |
+| `charon-capability-db` | Access to PostgreSQL, writing only if enabled: query guard, masking of personal data, catalog; its own auto-configuration | api, JSqlParser, HikariCP |
 | `charon-capability-mail` | A mailbox: search, read, drafts, sending; `MailboxReader` and `MailSender` can be replaced by beans; its own auto-configuration | api, Angus Mail, jsoup |
 | `charon-server` | The runnable server: YAML prompts, `ping`, actuator | starter, capabilities |
 | `charon-e2e` | Tests that start the packaged server and use official MCP clients | the jar of the server |
@@ -240,7 +240,8 @@ everything else. `cacheScope` is always `private`, because a shared cache would 
 
 Only exceptions marked with `ClientSafeException` (`McpException`, `ToolException`, file errors) pass their message to the client; their
 messages name the client's input (relative paths, argument names), never server paths. Request and response bodies are
-not logged; with `--spring.profiles.active=debug` the log shows method, id and session of each request.
+not logged; with `--spring.profiles.active=debug` the log shows method, id and session of each request, as plain lines
+instead of JSON.
 
 ## Files
 

@@ -38,6 +38,12 @@ public record MailProperties(@DefaultValue("false") boolean enabled, @DefaultVal
 	/** @param port {@code 0} for the usual one */
 	public record Server(String host, @DefaultValue("0") int port, @DefaultValue("TLS") Security security,
 			String username, String password) {
+
+		/** Without the password. */
+		@Override
+		public String toString() {
+			return "Server[host=" + host + ", port=" + port + ", security=" + security + ", username=" + username + "]";
+		}
 	}
 
 	/** @param folder must exist; it need not be released for reading */
