@@ -103,6 +103,7 @@ class CharonMcpAutoConfigurationTest {
 			var approval = context.getBean(ToolPolicyProperties.class).approval();
 			assertThat(approval.requiredFor(demo)).isTrue();
 			assertThat(approval.requiredFor(delete)).isFalse();
+			assertThat(approval.requiredFor(delete.withApproval())).isTrue();
 		});
 	}
 

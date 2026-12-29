@@ -21,6 +21,7 @@ MCP client ──HTTP──▶ Security filter chains ──▶ McpHttpControlle
 | `charon-mcp-spring-boot-starter` | One dependency for all of the above; no code | |
 | `charon-capability-fs` | Files: tools, resources, search, change notifications; its own auto-configuration | api, Spring Boot auto-configuration |
 | `charon-capability-db` | Read-only access to PostgreSQL: query guard, masking of personal data, catalog; its own auto-configuration | api, JSqlParser, HikariCP |
+| `charon-capability-mail` | A mailbox: search, read, drafts, sending; `MailboxReader` and `MailSender` can be replaced by beans; its own auto-configuration | api, Angus Mail, jsoup |
 | `charon-server` | The runnable server: YAML prompts, `ping`, actuator | starter, capabilities |
 | `charon-e2e` | Tests that start the packaged server and use official MCP clients | the jar of the server |
 
@@ -61,6 +62,7 @@ class GreetTool implements McpTool<GreetTool.Input, GreetTool.Output> {
   `onChange`; the engine then offers subscriptions and informs the clients.
 - `requiring(…)` names the scopes a caller needs; without it every authenticated caller may use the tool. Resources,
   completions and argument resolvers have `requiredScopes()`: protect every way to the same data.
+- `withApproval()` makes a person agree to every call, even if the configuration asks for no risk level.
 - If `mcp.tools.allowed` is not empty, the new tool must be added there.
 
 Resources work the same way with `ResourceProvider` (one provider per URI prefix), prompts with `PromptProvider`;
@@ -258,6 +260,25 @@ The result is kept until the structure of the database changes, at most an hour.
 in a column that does not exist, all `db.*` tools refuse to work until it is corrected: a renamed column would
 otherwise lose its mask.
 
+## Mail
+
+Tools, resource and prompt know only two interfaces: `MailboxReader` and `MailSender`. The implementations use IMAP and SMTP; a
+bean of the application, for example for the API of a provider, replaces them. Each call opens a connection of its
+own, at most four at the same time.
+
+- **Reading.** Folders are opened read-only and mails fetched with `PEEK`, so nothing changes, not even the unread mark. Only
+  the folders in `charon.capabilities.mail.folders` exist for clients; the same list applies to `mail.search`, `mail.read`,
+  `mail://<folder>/<uid>` and the prompt.
+- **Content.** Anybody can write a mail, also to give orders to the model. `MessageText` returns plain text, leaves out what
+  HTML hides from people, limits depth, parts and size, and only names attachments. Descriptions and prompt call
+  the content data. That does not stop every attack, therefore sending is restricted:
+- **Sending.** `mail.send` exists only with a switch and a list of allowed recipients, needs the scope `mail:send`, and a person has to
+  approve every call (`ToolDescriptor.withApproval()`). The sender comes from the configuration, recipients must be
+  plain addresses. If the connection breaks off while sending, the result says that the outcome is unknown.
+- **Drafts.** `mail.create_draft` puts the mail into the folder for drafts. Nobody receives it, so recipients are not limited.
+- **Conversation.** `mail.summarize_thread` finds related mails by `Message-ID`, `In-Reply-To` and `References` in all released
+  folders, at most 20.
+
 ## Security filter chains
 
 The order of the chains matters: Spring Security uses the first chain whose matcher fits the request.
@@ -279,6 +300,9 @@ The last chain has no matcher and therefore must come last; a regression test (`
 | `files:read` | `fs.list`, `fs.stat`, `fs.read`, `fs.search`, `charon-fs://…` including subscriptions, file contents in prompts, path completion |
 | `db:write` | `db.execute` |
 | `db:read` | All other `db.*` tools and prompts, `db://…`, completion of table names |
+| `mail:read` | `mail.search`, `mail.read`, `mail://…`, `mail.summarize_thread` |
+| `mail:write` | `mail.create_draft` |
+| `mail:send` | `mail.send` |
 | `files:write` | `fs.create`, `fs.write`, `fs.move`, `fs.delete` |
 
 - Mode `none` has no scopes: every caller may do everything. API keys have all scopes, or those in
@@ -317,9 +341,10 @@ authorization servers cannot be tricked into sending a code to the wrong one. Th
 | MCP contract | `McpProtocolSchemaTest` | Every response against the official MCP JSON Schema 2025-11-25; the BDD client does the same for 2026-07-28 (`src/test/resources/mcp-schema`) |
 | BDD | `src/test/resources/features`, `*CucumberTest` | Protocol over HTTP against the running server (`features/protocol`, every message validated against the MCP schema), files (`features/fs`), database (`features/db`), tool registry |
 | Database | `charon-capability-db` | Attacks on the query guard, masking and limits against a real PostgreSQL (Testcontainers) |
+| Mail | `charon-capability-mail` | All tools against an IMAP and SMTP server in the test (GreenMail); MIME, HTML, recipients |
 | Security | `McpApiKeyAuthTest`, `McpOAuthModeTest`, `charon-mcp-security` | Keys, tokens (issuer, audience), scopes on every way to a file, signing key file, login with a metadata document, addresses that must not be fetched |
 | Starter | `CharonMcpAutoConfigurationTest` | A foreign application with one tool bean, all modes, without the security module |
-| E2E | `charon-e2e`, `*IT` | The packaged jar as its own process: MCP Java SDK for both eras, MCP Inspector CLI, OAuth login with PKCE and consent, restart, a question to the demo database |
+| E2E | `charon-e2e`, `*IT` | The packaged jar as its own process: MCP Java SDK for both eras, MCP Inspector CLI, OAuth login with PKCE and consent, restart, a question to the demo database, a mail read and answered |
 | Architecture | `ArchitectureTest` | api is plain Java, core knows neither Spring nor the server, capabilities see only the SPI, no package cycles, no standard streams, no field injection, no generic exceptions |
 | Coverage | JaCoCo, `jacoco.minimum.line.coverage` per module | Line coverage gate (core 80 %, server 75 %), raised stage by stage |
 
@@ -333,6 +358,10 @@ authorization servers cannot be tricked into sending a code to the wrong one. Th
 - Streams cannot be resumed with `Last-Event-ID`. The only request of the server to the client is the question for approval.
 - Questions for approval that are open during a restart, or that reach another instance, must be asked again.
 - `SqlGuard` checks a statement for `db.execute` only after the approval; a refused one was approved in vain.
+- Allowed recipients of `mail.send` are also checked only after the approval.
+- Mail: login only with a password, no contents of attachments, drafts and sent mails do not refer to the mail they answer, and
+  a sent mail is copied to the folder for sent mails only if the provider does it. After a change of `UIDVALIDITY` an old
+  `mail://` address can name another mail.
 - A unique constraint tells whether a value exists: `db.execute` can find out that somebody has a certain mail address.
 - A session has at most 1000 subscriptions. Clients are told about every change of a resource list, but not which entry changed.
 - The file watcher sees only what the operating system reports; network drives often report nothing.

@@ -94,9 +94,13 @@ mcp:
       - db.explain
       - db.sample_rows
       - db.execute
+      - mail.search
+      - mail.read
+      - mail.create_draft
+      - mail.send
     # Runs only after the user of the client has agreed (elicitation)
     approval:
-      # risk levels, READ, WRITE or DESTRUCTIVE; empty = nobody is asked
+      # risk levels, READ, WRITE or DESTRUCTIVE; empty = nobody is asked, except for mail.send
       risks: ${MCP_APPROVAL_RISKS:DESTRUCTIVE}
       # further tools, for example fs.write
       tools: ${MCP_APPROVAL_TOOLS:}
@@ -136,3 +140,35 @@ charon:
         username: ${MCP_DB_WRITE_USER:}
         password: ${MCP_DB_WRITE_PASSWORD:}
         max-rows: 100
+    mail:
+      # One mailbox over IMAP, read-only
+      enabled: ${MCP_MAIL_ENABLED:false}
+      imap:
+        host: ${MCP_MAIL_IMAP_HOST:}
+        port: ${MCP_MAIL_IMAP_PORT:0}   # 0 = the usual one
+        security: ${MCP_MAIL_IMAP_SECURITY:TLS}   # TLS | STARTTLS | NONE
+        username: ${MCP_MAIL_USER:}
+        password: ${MCP_MAIL_PASSWORD:}
+      # Clients see only these
+      folders: ${MCP_MAIL_FOLDERS:INBOX}
+      max-results: 50
+      max-text-length: 20000
+      timeout: 15s
+      # Sender of drafts and sent mails; empty = the user name above
+      from: ${MCP_MAIL_FROM:}
+      # The tool mail.create_draft
+      drafts:
+        enabled: ${MCP_MAIL_DRAFTS_ENABLED:false}
+        folder: ${MCP_MAIL_DRAFTS_FOLDER:Drafts}
+      # The tool mail.send; the user of the client must approve every call
+      send:
+        enabled: ${MCP_MAIL_SEND_ENABLED:false}
+        smtp:
+          host: ${MCP_MAIL_SMTP_HOST:}
+          port: ${MCP_MAIL_SMTP_PORT:0}
+          security: ${MCP_MAIL_SMTP_SECURITY:TLS}
+          # Empty = as for IMAP
+          username: ${MCP_MAIL_SMTP_USER:}
+          password: ${MCP_MAIL_SMTP_PASSWORD:}
+        # Addresses or domains like @example.com, comma-separated; * = everybody
+        allowed-recipients: ${MCP_MAIL_ALLOWED_RECIPIENTS:}

@@ -34,6 +34,10 @@
 			<groupId>de.ibikus.appa.charon</groupId>
 			<artifactId>charon-capability-db</artifactId>
 		</dependency>
+		<dependency>
+			<groupId>de.ibikus.appa.charon</groupId>
+			<artifactId>charon-capability-mail</artifactId>
+		</dependency>
 
 		<!-- Prompts from YAML files -->
 		<dependency>

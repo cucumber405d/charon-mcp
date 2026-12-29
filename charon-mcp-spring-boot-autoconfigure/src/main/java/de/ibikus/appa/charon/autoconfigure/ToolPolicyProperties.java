@@ -20,6 +20,8 @@ public record ToolPolicyProperties(@DefaultValue Set<String> allowed, @DefaultVa
 		@DefaultValue Approval approval) {
 
 	/**
+	 * Tools that always need approval by their own declaration are not affected.
+	 *
 	 * @param risks   risk levels whose tools need approval; empty for none
 	 * @param tools   names of further tools that need approval
 	 * @param timeout how long an answer may take
@@ -28,7 +30,7 @@ public record ToolPolicyProperties(@DefaultValue Set<String> allowed, @DefaultVa
 			@DefaultValue("5m") Duration timeout) {
 
 		boolean requiredFor(ToolDescriptor tool) {
-			return risks.contains(tool.risk()) || tools.contains(tool.name());
+			return tool.alwaysApproved() || risks.contains(tool.risk()) || tools.contains(tool.name());
 		}
 	}
 
