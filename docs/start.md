@@ -6,6 +6,9 @@ Commands to build, run and try Charon.
 
 - JDK 25
 - Nothing else: Maven comes with the wrapper (`./mvnw`, on Windows `mvnw.cmd`)
+- Optional: Docker for the demo database and the tests against PostgreSQL. Without it these tests are skipped; another
+  server can be named with `CHARON_TEST_POSTGRES=jdbc:postgresql://localhost/postgres?user=…&password=…` (a superuser; the
+  tests create a database of their own and the role `charon_reader`)
 
 ## Build and test
 
@@ -57,6 +60,11 @@ All settings are in `charon-server/src/main/resources/application.yml`; the impo
 | `MCP_ALLOWED_ORIGINS` | MCP Inspector on `localhost:6274` | Web pages that may call `/mcp` (comma-separated); other origins get `403` |
 | `MCP_MANAGEMENT_PORT` | `8081` | Port of `/actuator` |
 | `MCP_MANAGEMENT_ADDRESS` | `127.0.0.1` | Address on which `/actuator` listens |
+| `MCP_DB_ENABLED` | `false` | `true` switches the database tools on |
+| `MCP_DB_URL` | `jdbc:postgresql://localhost:5433/workshop` | PostgreSQL database |
+| `MCP_DB_USER`, `MCP_DB_PASSWORD` | `charon_reader`, — | A role that has only the right to read |
+| `MCP_DB_SCHEMAS` | `public` | Released schemas, comma-separated |
+| `MCP_DB_CATALOG_DIR` | — | Directory with YAML files that explain the tables and mark personal data |
 | `MCP_AUTH_MODE` | `none` | `none`, `api-key` or `oauth` |
 | `MCP_API_KEY` | — | Single API key (mode `api-key`) |
 | `MCP_API_KEYS` | — | Several API keys, comma-separated (mode `api-key`) |
@@ -94,6 +102,22 @@ charon:
       allowed-extensions: txt, md, json, pdf   # all other files are refused
       watch: true                # tell clients about changed files
 ```
+
+### Database
+
+A demo database, the "workshop" with customers, orders, products and stock, is in `demo/workshop`:
+
+```bash
+docker compose -f demo/workshop/compose.yaml up -d
+
+MCP_DB_ENABLED=true MCP_DB_PASSWORD=charon-demo MCP_DB_SCHEMAS=workshop MCP_DB_CATALOG_DIR=demo/workshop/catalog \
+  java -jar charon-server/target/charon-server-0.3.0-SNAPSHOT.jar
+```
+
+For a database of your own create a role that can only read (`demo/workshop/migrations/V3__reader.sql` shows how) and
+describe the tables in a file like `demo/workshop/catalog/workshop.yaml`. Mark every column with personal data with
+`pii: true`; without a mark only the name of the column decides. More limits are in `application.yml` under
+`charon.capabilities.db`.
 
 Verbose logging of Charon (method, id and session of each request), routing, content negotiation and security:
 

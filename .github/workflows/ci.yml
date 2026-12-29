@@ -30,6 +30,12 @@ jobs:
       - name: Build and test
         run: ./mvnw -B -ntp verify
 
+      # The migrations also run in the tests; this checks the compose file
+      - name: Start the demo database
+        run: |
+          docker compose -f demo/workshop/compose.yaml run --rm migrate
+          docker compose -f demo/workshop/compose.yaml exec -T postgres psql -U workshop -d workshop -c 'select count(*) from workshop.customer'
+
       - name: Upload test reports
         if: always()
         uses: actions/upload-artifact@v4
