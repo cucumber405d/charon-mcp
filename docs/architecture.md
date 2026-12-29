@@ -74,6 +74,7 @@ an `ArgumentResolver` derives additional template variables for the YAML prompts
 | Package | Responsibility |
 |---|---|
 | `capability.ping` | The tool `ping` |
+| `apidocs` | `/openapi.json` and Swagger UI, off by default |
 | `prompt` | Prompts from YAML files: load, convert and validate arguments, render |
 | `config` | Prompt settings, the security chain for everything besides `/mcp` |
 
@@ -279,6 +280,15 @@ own, at most four at the same time.
 - **Conversation.** `mail.summarize_thread` finds related mails by `Message-ID`, `In-Reply-To` and `References` in all released
   folders, at most 20.
 
+## HTTP contract
+
+[`openapi.yaml`](../charon-server/src/main/resources/api-docs/openapi.yaml) (OpenAPI 3.1) is written by hand and describes all
+endpoints and the parameters of each MCP method; for results it refers to the official MCP schemas, which other tests check. It is not generated from the code: the
+controllers read the raw request, so a generator would see nothing but bytes. Instead the tests compare real traffic with the
+document. A status, header or method that is not documented breaks the build.
+
+With `charon.api-docs.enabled` the server publishes the document, completed by the schemas of its tools, and Swagger UI.
+
 ## Security filter chains
 
 The order of the chains matters: Spring Security uses the first chain whose matcher fits the request.
@@ -339,6 +349,7 @@ authorization servers cannot be tricked into sending a code to the wrong one. Th
 | Unit | `*Test` next to the code | Engine (dispatcher, handlers, registries, schemas, pagination), files (incl. symbolic links, watcher), prompts |
 | Protocol (MockMvc) | `controller/*Test` | JSON-RPC errors, `isError`, schema validation of arguments, no data in logs |
 | MCP contract | `McpProtocolSchemaTest` | Every response against the official MCP JSON Schema 2025-11-25; the BDD client does the same for 2026-07-28 (`src/test/resources/mcp-schema`) |
+| HTTP contract | `HttpContract`, `ApiDocsTest` | Every exchange of the BDD scenarios against `openapi.yaml`: status, headers, media type, body; every endpoint and MCP method is documented |
 | BDD | `src/test/resources/features`, `*CucumberTest` | Protocol over HTTP against the running server (`features/protocol`, every message validated against the MCP schema), files (`features/fs`), database (`features/db`), tool registry |
 | Database | `charon-capability-db` | Attacks on the query guard, masking and limits against a real PostgreSQL (Testcontainers) |
 | Mail | `charon-capability-mail` | All tools against an IMAP and SMTP server in the test (GreenMail); MIME, HTML, recipients |

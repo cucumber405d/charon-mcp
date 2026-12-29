@@ -103,6 +103,8 @@ class McpApiKeyAuthTest {
 	@Test
 	void thereIsNoAuthorizationServer() throws Exception {
 		mvc.perform(get("/login")).andExpect(status().isNotFound());
+		mvc.perform(get("/openapi.json")).andExpect(status().isNotFound());
+		mvc.perform(get("/swagger-ui.html")).andExpect(status().isNotFound());
 		mvc.perform(get("/oauth2/authorize")).andExpect(status().isNotFound());
 		mvc.perform(get("/.well-known/oauth-protected-resource")).andExpect(status().isNotFound());
 	}

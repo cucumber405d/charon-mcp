@@ -107,6 +107,9 @@ mcp:
       timeout: 5m
 
 charon:
+  # /openapi.json and /swagger-ui.html; they show the tools to everybody who reaches the server, without a login
+  api-docs:
+    enabled: ${MCP_API_DOCS_ENABLED:false}
   capabilities:
     fs:
       enabled: true

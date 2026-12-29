@@ -1,0 +1,609 @@
+openapi: 3.1.0
+info:
+  title: Charon
+  version: 0.0.0   # replaced by the version of the server
+  license: {name: Apache-2.0, identifier: Apache-2.0}
+  description: |
+    The HTTP interface of the Charon MCP server.
+
+    All MCP methods share the endpoint `POST /mcp`: the body is one JSON-RPC 2.0 message. This document describes HTTP and the
+    parameters of each method; the results are defined by the official schemas of the Model Context Protocol:
+    [2026-07-28](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/schema/2026-07-28/schema.json) and
+    [2025-11-25](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/schema/2025-11-25/schema.json).
+
+    | Revision | Session | Headers of every request |
+    |---|---|---|
+    | 2026-07-28 | none; every request stands for itself | `MCP-Protocol-Version`, `Mcp-Method` and, for one tool, prompt or resource, `Mcp-Name`; they repeat the body |
+    | 2025-11-25, 2025-06-18 | starts with `initialize` | `Mcp-Session-Id` from the response to `initialize` |
+
+    A running server adds the arguments and results of its tools to the schemas, for example `fs.read.arguments`.
+servers:
+  - url: /
+security:
+  - {}
+  - token: []
+tags:
+  - {name: MCP, description: The protocol}
+  - {name: Authorization, description: Only in the mode `oauth`}
+  - {name: Operation, description: Probes and metrics}
+paths:
+  /mcp:
+    post:
+      tags: [MCP]
+      operationId: sendMessage
+      summary: Send one JSON-RPC message
+      description: |
+        With `text/event-stream` in `Accept`, a request may be answered by a stream: notifications (progress, log messages)
+        or the question for an approval, then the response. Otherwise the answer is always JSON.
+      parameters:
+        - {$ref: '#/components/parameters/ProtocolVersion'}
+        - {$ref: '#/components/parameters/Method'}
+        - {$ref: '#/components/parameters/Name'}
+        - {$ref: '#/components/parameters/Session'}
+        - {$ref: '#/components/parameters/Origin'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ClientMessage'}
+            examples:
+              discover:
+                summary: 2026-07-28, server/discover (header Mcp-Method server/discover)
+                value:
+                  jsonrpc: '2.0'
+                  id: 1
+                  method: server/discover
+                  params:
+                    _meta: {io.modelcontextprotocol/protocolVersion: '2026-07-28', io.modelcontextprotocol/clientCapabilities: {}}
+              listTools:
+                summary: 2026-07-28, tools/list (header Mcp-Method tools/list)
+                value:
+                  jsonrpc: '2.0'
+                  id: 2
+                  method: tools/list
+                  params:
+                    _meta: {io.modelcontextprotocol/protocolVersion: '2026-07-28', io.modelcontextprotocol/clientCapabilities: {}}
+              callTool:
+                summary: 2026-07-28, tools/call (headers Mcp-Method tools/call, Mcp-Name fs.list)
+                value:
+                  jsonrpc: '2.0'
+                  id: 3
+                  method: tools/call
+                  params:
+                    name: fs.list
+                    arguments: {path: sandbox}
+                    _meta: {io.modelcontextprotocol/protocolVersion: '2026-07-28', io.modelcontextprotocol/clientCapabilities: {}}
+              initialize:
+                summary: 2025-11-25, initialize
+                value:
+                  jsonrpc: '2.0'
+                  id: 0
+                  method: initialize
+                  params: {protocolVersion: '2025-11-25', capabilities: {}, clientInfo: {name: swagger-ui, version: '1'}}
+      responses:
+        '200':
+          description: The response to a request. Errors of a method are answered with this status, too, unless another one is listed here.
+          headers:
+            Mcp-Session-Id: {$ref: '#/components/headers/Session'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Response'}
+            text/event-stream:
+              schema: {$ref: '#/components/schemas/ServerMessage'}
+        '202': {description: A notification or a response of the client was accepted}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404':
+          description: The session is unknown or has ended, or (2026-07-28) the method does not exist
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '415': {description: The body is not `application/json`}
+    get:
+      tags: [MCP]
+      operationId: openStream
+      summary: Stream for messages that belong to no request (revisions with sessions)
+      description: Changed lists and subscribed resources. In 2026-07-28 the method `subscriptions/listen` takes this place.
+      parameters:
+        - {$ref: '#/components/parameters/RequiredSession'}
+        - {$ref: '#/components/parameters/ProtocolVersion'}
+        - {$ref: '#/components/parameters/Origin'}
+      responses:
+        '200':
+          description: The stream; it stays open until the session ends
+          content:
+            text/event-stream:
+              schema: {$ref: '#/components/schemas/ServerMessage'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NoSession'}
+        '406': {description: '`Accept` does not allow `text/event-stream`'}
+    delete:
+      tags: [MCP]
+      operationId: endSession
+      summary: End the session (revisions with sessions)
+      parameters:
+        - {$ref: '#/components/parameters/RequiredSession'}
+        - {$ref: '#/components/parameters/ProtocolVersion'}
+        - {$ref: '#/components/parameters/Origin'}
+      responses:
+        '204': {description: The session has ended}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NoSession'}
+  /.well-known/oauth-protected-resource:
+    get:
+      tags: [Authorization]
+      operationId: protectedResource
+      summary: Where to get a token for `/mcp` (RFC 9728)
+      security: []
+      responses:
+        '200':
+          description: Metadata
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProtectedResource'}
+        '404': {description: The server does not run in the mode `oauth`}
+  /.well-known/oauth-protected-resource/mcp:
+    get:
+      tags: [Authorization]
+      operationId: protectedResourceOfMcp
+      summary: Where to get a token for `/mcp` (RFC 9728)
+      security: []
+      responses:
+        '200':
+          description: Metadata
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProtectedResource'}
+        '404': {description: The server does not run in the mode `oauth`}
+  /.well-known/oauth-authorization-server:
+    get:
+      tags: [Authorization]
+      operationId: authorizationServer
+      summary: Metadata of the built-in authorization server (RFC 8414)
+      security: []
+      responses:
+        '200':
+          description: Metadata
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AuthorizationServer'}
+        '404': {description: The server does not run in the mode `oauth`}
+  /.well-known/openid-configuration:
+    get:
+      tags: [Authorization]
+      operationId: openIdConfiguration
+      summary: The same for OpenID Connect
+      security: []
+      responses:
+        '200':
+          description: Metadata
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AuthorizationServer'}
+        '404': {description: The server does not run in the mode `oauth`}
+  /oauth2/authorize:
+    get:
+      tags: [Authorization]
+      operationId: authorize
+      summary: Start of the login, opened in a browser (authorization code flow with PKCE)
+      security: []
+      parameters:
+        - {name: response_type, in: query, required: true, schema: {const: code}}
+        - {name: client_id, in: query, required: true, schema: {type: string}, description: A registered client or the URL of a Client ID Metadata Document}
+        - {name: redirect_uri, in: query, required: true, schema: {type: string, format: uri}}
+        - {name: scope, in: query, schema: {type: string}, description: 'Separated by spaces'}
+        - {name: state, in: query, schema: {type: string}}
+        - {name: code_challenge, in: query, required: true, schema: {type: string}}
+        - {name: code_challenge_method, in: query, required: true, schema: {const: S256}}
+      responses:
+        '302': {description: 'To the login, to the consent page, or back to the client with `code` or `error`, `state` and `iss` (RFC 9207)'}
+        '400': {description: The client or its redirect URI is unknown}
+  /oauth2/token:
+    post:
+      tags: [Authorization]
+      operationId: token
+      summary: Exchange a code or a refresh token for an access token
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [grant_type, client_id]
+              properties:
+                grant_type: {enum: [authorization_code, refresh_token]}
+                client_id: {type: string}
+                code: {type: string}
+                redirect_uri: {type: string}
+                code_verifier: {type: string}
+                refresh_token: {type: string}
+      responses:
+        '200':
+          description: The tokens
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [access_token, token_type, expires_in]
+                properties:
+                  access_token: {type: string}
+                  token_type: {const: Bearer}
+                  expires_in: {type: integer}
+                  scope: {type: string}
+                  refresh_token: {type: string}
+                  id_token: {type: string}
+        '400': {description: The code or token is invalid}
+        '401': {description: The client is unknown}
+  /oauth2/jwks:
+    get:
+      tags: [Authorization]
+      operationId: keys
+      summary: Public keys for checking the tokens
+      security: []
+      responses:
+        '200':
+          description: JSON Web Key Set
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [keys]
+                properties:
+                  keys: {type: array, items: {type: object}}
+  /livez:
+    get:
+      tags: [Operation]
+      operationId: live
+      summary: Whether the process works
+      security: []
+      responses:
+        '200': {$ref: '#/components/responses/Health'}
+        '503': {$ref: '#/components/responses/Health'}
+  /readyz:
+    get:
+      tags: [Operation]
+      operationId: ready
+      summary: Whether the server accepts requests
+      security: []
+      responses:
+        '200': {$ref: '#/components/responses/Health'}
+        '503': {$ref: '#/components/responses/Health'}
+  /actuator/health:
+    servers:
+      - {url: 'http://localhost:8081', description: Management port; by default reachable only from the same machine}
+    get:
+      tags: [Operation]
+      operationId: health
+      summary: Overall state
+      security: []
+      responses:
+        '200': {$ref: '#/components/responses/Health'}
+        '503': {$ref: '#/components/responses/Health'}
+  /actuator/prometheus:
+    servers:
+      - {url: 'http://localhost:8081', description: Management port; by default reachable only from the same machine}
+    get:
+      tags: [Operation]
+      operationId: metrics
+      summary: Metrics for Prometheus
+      security: []
+      responses:
+        '200':
+          description: Text format of Prometheus
+          content:
+            text/plain:
+              schema: {type: string}
+components:
+  securitySchemes:
+    token:
+      type: http
+      scheme: bearer
+      description: An API key (mode `api-key`) or an access token (mode `oauth`). The mode `none` needs neither.
+  parameters:
+    ProtocolVersion:
+      name: MCP-Protocol-Version
+      in: header
+      description: Required in 2026-07-28; with a session it must be the agreed revision
+      schema: {type: string, examples: ['2026-07-28']}
+    Method:
+      name: Mcp-Method
+      in: header
+      description: Required in 2026-07-28; the same as `method` in the body
+      schema: {type: string}
+    Name:
+      name: Mcp-Name
+      in: header
+      description: |
+        Required in 2026-07-28 for `tools/call`, `prompts/get` (the name) and `resources/read` (the URI); the same as in the body. Other
+        characters than ASCII are encoded: `=?base64?…?=`
+      schema: {type: string}
+    Session:
+      name: Mcp-Session-Id
+      in: header
+      description: Required in the revisions with sessions, except for `initialize`
+      schema: {type: string}
+    RequiredSession:
+      name: Mcp-Session-Id
+      in: header
+      schema: {type: string}
+      required: true
+      description: The session
+    Origin:
+      name: Origin
+      in: header
+      description: Set by browsers; must be in `mcp.http.allowed-origins`
+      schema: {type: string}
+  headers:
+    Session:
+      description: Only in the response to `initialize`
+      schema: {type: string}
+    Challenge:
+      description: What is missing; in the mode `oauth` also where to get a token, or which scopes are needed
+      schema: {type: string}
+  responses:
+    BadRequest:
+      description: No valid JSON or JSON-RPC, or missing or contradictory headers
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ErrorResponse'}
+    Unauthorized:
+      description: The key or token is missing or invalid
+      headers:
+        WWW-Authenticate: {$ref: '#/components/headers/Challenge'}
+    Forbidden:
+      description: The caller lacks a scope (error -31403), or the origin is not allowed
+      headers:
+        WWW-Authenticate: {$ref: '#/components/headers/Challenge'}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ErrorResponse'}
+        text/plain:
+          schema: {type: string}
+    Health:
+      description: 200 with `UP`, otherwise 503
+      content:
+        application/vnd.spring-boot.actuator.v3+json:
+          schema: {$ref: '#/components/schemas/Health'}
+    NoSession:
+      description: The session is unknown or has ended
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ErrorResponse'}
+  schemas:
+    Id: {type: [string, integer]}
+    ClientMessage:
+      description: One message; batches are not allowed
+      oneOf:
+        - {$ref: '#/components/schemas/Request'}
+        - {$ref: '#/components/schemas/Notification'}
+        - {$ref: '#/components/schemas/Response'}
+    ServerMessage:
+      description: The data of one event
+      oneOf:
+        - {$ref: '#/components/schemas/ServerRequest'}
+        - {$ref: '#/components/schemas/Notification'}
+        - {$ref: '#/components/schemas/Response'}
+    Request:
+      type: object
+      required: [jsonrpc, id, method]
+      properties:
+        jsonrpc: {const: '2.0'}
+        id: {$ref: '#/components/schemas/Id'}
+        method: {type: string}
+        params:
+          type: object
+          properties:
+            _meta: {$ref: '#/components/schemas/Meta'}
+      oneOf:
+        - {$ref: '#/components/schemas/Initialize'}
+        - {$ref: '#/components/schemas/Discover'}
+        - {$ref: '#/components/schemas/Ping'}
+        - {$ref: '#/components/schemas/List'}
+        - {$ref: '#/components/schemas/CallTool'}
+        - {$ref: '#/components/schemas/ReadResource'}
+        - {$ref: '#/components/schemas/Subscribe'}
+        - {$ref: '#/components/schemas/Listen'}
+        - {$ref: '#/components/schemas/GetPrompt'}
+        - {$ref: '#/components/schemas/Complete'}
+        - {$ref: '#/components/schemas/SetLevel'}
+    Meta:
+      type: object
+      description: In 2026-07-28 revision and capabilities are required
+      properties:
+        io.modelcontextprotocol/protocolVersion: {type: string}
+        io.modelcontextprotocol/clientCapabilities: {type: object}
+        io.modelcontextprotocol/logLevel: {$ref: '#/components/schemas/LogLevel'}
+        progressToken: {type: [string, integer], description: Asks for progress notifications}
+    Initialize:
+      description: Opens a session (revisions with sessions)
+      required: [params]
+      properties:
+        method: {const: initialize}
+        params:
+          required: [protocolVersion, capabilities, clientInfo]
+          properties:
+            protocolVersion: {type: string}
+            capabilities: {type: object}
+            clientInfo: {type: object}
+    Discover:
+      description: What the server is and can do (2026-07-28)
+      required: [params]
+      properties:
+        method: {const: server/discover}
+    Ping:
+      description: Revisions with sessions
+      properties:
+        method: {const: ping}
+    List:
+      description: One page of a list
+      properties:
+        method: {enum: [tools/list, resources/list, resources/templates/list, prompts/list]}
+        params:
+          properties:
+            cursor: {type: string, description: '`nextCursor` of the page before'}
+    CallTool:
+      description: |
+        Runs a tool; its arguments are described by `tools/list`. If a person has to approve the call, the result in 2026-07-28 is
+        `input_required`; the client repeats the call with `inputResponses` and `requestState`.
+      required: [params]
+      properties:
+        method: {const: tools/call}
+        params:
+          required: [name]
+          properties:
+            name: {type: string}
+            arguments: {type: object}
+            inputResponses: {type: object}
+            requestState: {type: string}
+    ReadResource:
+      required: [params]
+      properties:
+        method: {const: resources/read}
+        params:
+          required: [uri]
+          properties:
+            uri: {type: string}
+    Subscribe:
+      description: Revisions with sessions
+      required: [params]
+      properties:
+        method: {enum: [resources/subscribe, resources/unsubscribe]}
+        params:
+          required: [uri]
+          properties:
+            uri: {type: string}
+    Listen:
+      description: A stream of the changes the client has asked for (2026-07-28); needs `text/event-stream`
+      required: [params]
+      properties:
+        method: {const: subscriptions/listen}
+        params:
+          required: [notifications]
+          properties:
+            notifications:
+              type: object
+              properties:
+                toolsListChanged: {type: boolean}
+                promptsListChanged: {type: boolean}
+                resourcesListChanged: {type: boolean}
+                resourceSubscriptions: {type: array, items: {type: string}}
+    GetPrompt:
+      required: [params]
+      properties:
+        method: {const: prompts/get}
+        params:
+          required: [name]
+          properties:
+            name: {type: string}
+            arguments: {type: object, additionalProperties: {type: string}}
+    Complete:
+      description: Suggestions for an argument of a prompt or a resource template
+      required: [params]
+      properties:
+        method: {const: completion/complete}
+        params:
+          required: [ref, argument]
+          properties:
+            ref:
+              type: object
+              required: [type]
+              properties:
+                type: {enum: [ref/prompt, ref/resource]}
+                name: {type: string}
+                uri: {type: string}
+            argument:
+              type: object
+              required: [name, value]
+              properties:
+                name: {type: string}
+                value: {type: string}
+            context: {type: object}
+    SetLevel:
+      description: Which log messages the client wants (revisions with sessions)
+      required: [params]
+      properties:
+        method: {const: logging/setLevel}
+        params:
+          required: [level]
+          properties:
+            level: {$ref: '#/components/schemas/LogLevel'}
+    LogLevel: {enum: [debug, info, notice, warning, error, critical, alert, emergency]}
+    ServerRequest:
+      description: The question for an approval during a call (revisions with sessions); the client answers with a `POST`
+      type: object
+      required: [jsonrpc, id, method, params]
+      properties:
+        jsonrpc: {const: '2.0'}
+        id: {$ref: '#/components/schemas/Id'}
+        method: {const: elicitation/create}
+        params: {type: object}
+    Notification:
+      type: object
+      required: [jsonrpc, method]
+      properties:
+        jsonrpc: {const: '2.0'}
+        method: {type: string, pattern: '^notifications/'}
+        params: {type: object}
+      not: {required: [id]}
+    Response:
+      oneOf:
+        - {$ref: '#/components/schemas/ResultResponse'}
+        - {$ref: '#/components/schemas/ErrorResponse'}
+    ResultResponse:
+      type: object
+      required: [jsonrpc, id, result]
+      properties:
+        jsonrpc: {const: '2.0'}
+        id: {$ref: '#/components/schemas/Id'}
+        result: {type: object, description: See the official schema of the revision}
+      not: {required: [method]}
+    ErrorResponse:
+      type: object
+      required: [jsonrpc, error]
+      properties:
+        jsonrpc: {const: '2.0'}
+        id: {type: [string, integer, 'null'], description: Missing or `null` if the id is unknown}
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: integer
+              description: |
+                -32700 no JSON, -32600 invalid request, -32601 unknown method, -32602 invalid parameters, -32603 internal error,
+                -32002 unknown resource (revisions with sessions), -32020 headers contradict the body, -32021 the client lacks a
+                capability, -32022 unknown revision (2026-07-28), -31403 missing scope
+            message: {type: string}
+            data: {type: object}
+      not: {required: [method]}
+    ProtectedResource:
+      type: object
+      required: [resource, authorization_servers, scopes_supported, bearer_methods_supported]
+      properties:
+        resource: {type: string, format: uri}
+        authorization_servers: {type: array, items: {type: string}}
+        scopes_supported: {type: array, items: {type: string}}
+        bearer_methods_supported: {type: array, items: {type: string}}
+    AuthorizationServer:
+      type: object
+      required: [issuer, authorization_endpoint, token_endpoint, jwks_uri, code_challenge_methods_supported,
+        authorization_response_iss_parameter_supported, client_id_metadata_document_supported]
+      properties:
+        issuer: {type: string, format: uri}
+        authorization_endpoint: {type: string, format: uri}
+        token_endpoint: {type: string, format: uri}
+        jwks_uri: {type: string, format: uri}
+        code_challenge_methods_supported: {type: array, items: {type: string}, contains: {const: S256}}
+        authorization_response_iss_parameter_supported: {const: true}
+        client_id_metadata_document_supported: {type: boolean}
+    Health:
+      type: object
+      required: [status]
+      properties:
+        status: {type: string, examples: [UP]}

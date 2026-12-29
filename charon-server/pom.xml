@@ -49,6 +49,12 @@
 			<artifactId>json-schema-validator</artifactId>
 		</dependency>
 
+		<!-- The page for the OpenAPI document -->
+		<dependency>
+			<groupId>org.webjars</groupId>
+			<artifactId>swagger-ui</artifactId>
+		</dependency>
+
 		<!-- Observability -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
