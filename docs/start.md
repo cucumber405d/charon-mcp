@@ -48,6 +48,28 @@ The server listens on `http://localhost:8080`. Check it:
 curl -s http://localhost:8080/readyz
 ```
 
+### In a container
+
+```bash
+./mvnw -Pimage package -pl charon-server -am -DskipTests   # builds ghcr.io/cucumber405d/charon-mcp for the local Docker (Jib)
+docker compose up -d --wait                                # with the demo database and a mail server for tests
+./demo/smoke-test.sh                                       # one call for each capability
+```
+
+[`compose.yaml`](../compose.yaml) is for trying out: no login, known passwords, ports open only for this computer. For your own
+use:
+
+```bash
+docker run -p 127.0.0.1:8080:8080 -v charon-data:/charon/data \
+  -e MCP_AUTH_MODE=api-key -e MCP_API_KEY=my-secret ghcr.io/cucumber405d/charon-mcp:0.3.0-SNAPSHOT
+```
+
+- The server runs as user 10001, not as root. A directory of the host mounted at `/charon/data` must be writable for that user.
+- `/charon/data` holds what must survive: the files of the clients (`sandbox`) and the signing key (`keys`).
+- `/actuator` listens only inside the container. For Prometheus set `MCP_MANAGEMENT_ADDRESS=0.0.0.0` and do not publish port 8081
+  to the outside.
+- Telemetry over OTLP is off in the image: `MANAGEMENT_TRACING_ENABLED=true`, `MANAGEMENT_OTLP_METRICS_EXPORT_ENABLED=true`.
+
 ## Configuration
 
 All settings are in `charon-server/src/main/resources/application.yml`; the important ones can be set from the environment.

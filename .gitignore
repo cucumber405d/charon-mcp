@@ -33,5 +33,6 @@ build/
 
 ### Local runtime data ###
 data/
+!charon-server/src/main/jib/charon/data/
 logs/
 *.log

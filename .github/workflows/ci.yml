@@ -36,6 +36,15 @@ jobs:
           docker compose -f demo/workshop/compose.yaml run --rm migrate
           docker compose -f demo/workshop/compose.yaml exec -T postgres psql -U workshop -d workshop -c 'select count(*) from workshop.customer'
 
+      # The container image with database and mail server, one call for each capability
+      - name: Try the container image
+        run: |
+          docker compose -f demo/workshop/compose.yaml down -v
+          ./mvnw -B -ntp -Pimage package -pl charon-server -am -DskipTests
+          docker compose up -d --wait --wait-timeout 180 || { docker compose logs; exit 1; }
+          ./demo/smoke-test.sh || { docker compose logs charon; exit 1; }
+          docker compose down -v
+
       - name: Upload test reports
         if: always()
         uses: actions/upload-artifact@v4

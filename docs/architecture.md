@@ -2,6 +2,50 @@
 
 ## Overview
 
+Charon and its neighbours (C4, system context):
+
+```mermaid
+flowchart LR
+    person([Person])
+    client["MCP client<br/>Claude, IDE, Inspector, Appa agent"]
+    charon["<b>Charon</b><br/>MCP server"]
+    files[("Released directories")]
+    db[("PostgreSQL")]
+    mail["Mail server<br/>IMAP, SMTP"]
+    prom["Prometheus, OpenTelemetry"]
+
+    person -- asks, approves risky calls --> client
+    person -- logs in, grants scopes --> charon
+    client -- "MCP over HTTP" --> charon
+    charon -- reads, writes --> files
+    charon -- "reads; changes with a second role" --> db
+    charon -- "reads; sends after approval" --> mail
+    prom -- metrics, traces --- charon
+```
+
+Inside the server (C4, components; arrows show who knows whom):
+
+```mermaid
+flowchart TB
+    server["charon-server<br/>application, YAML prompts, API docs"]
+    starter["starter, autoconfigure<br/>collects beans, builds the engine"]
+    security["charon-mcp-security<br/>none, api-key, oauth"]
+    transport["charon-mcp-transport-http<br/>Streamable HTTP, SSE"]
+    core["charon-mcp-core<br/>JSON-RPC, registries, sessions, approval"]
+    api["charon-mcp-api<br/>SPI, plain Java"]
+    fs["capability-fs"]
+    db["capability-db"]
+    mail["capability-mail"]
+
+    server --> starter
+    server --> fs & db & mail
+    starter --> security & transport
+    security --> transport --> core --> api
+    fs & db & mail --> api
+```
+
+The way of a request:
+
 ```
 MCP client ──HTTP──▶ Security filter chains ──▶ McpHttpController ─▶ McpDispatcher (JSON-RPC 2.0)
 (Inspector, Claude)   (none | api-key | oauth)   HTTP only              │ finds the McpMethodHandler by method name
@@ -356,6 +400,7 @@ authorization servers cannot be tricked into sending a code to the wrong one. Th
 | Security | `McpApiKeyAuthTest`, `McpOAuthModeTest`, `charon-mcp-security` | Keys, tokens (issuer, audience), scopes on every way to a file, signing key file, login with a metadata document, addresses that must not be fetched |
 | Starter | `CharonMcpAutoConfigurationTest` | A foreign application with one tool bean, all modes, without the security module |
 | E2E | `charon-e2e`, `*IT` | The packaged jar as its own process: MCP Java SDK for both eras, MCP Inspector CLI, OAuth login with PKCE and consent, restart, a question to the demo database, a mail read and answered |
+| Container | `demo/smoke-test.sh` in CI | The image with database and mail server from `compose.yaml`, one call for each capability |
 | Architecture | `ArchitectureTest` | api is plain Java, core knows neither Spring nor the server, capabilities see only the SPI, no package cycles, no standard streams, no field injection, no generic exceptions |
 | Coverage | JaCoCo, `jacoco.minimum.line.coverage` per module | Line coverage gate (core 80 %, server 75 %), raised stage by stage |
 
@@ -364,6 +409,7 @@ authorization servers cannot be tricked into sending a code to the wrong one. Th
 - Logins, consents and refresh tokens are in memory; after a restart an access token stays valid until it expires, then the
   user logs in again. There is one registered client; others need a metadata document. Dynamic client registration
   (deprecated in MCP 2026-07-28) and clients that authenticate with a key (`private_key_jwt`) are not supported.
+- The published image is only for `linux/amd64`.
 - All API keys share one identity (`api-key`) and one set of scopes.
 - The parameter `resource` (RFC 8707) is accepted but not evaluated: every access token is for `/mcp`.
 - Streams cannot be resumed with `Last-Event-ID`. The only request of the server to the client is the question for approval.
@@ -383,6 +429,5 @@ authorization servers cannot be tricked into sending a code to the wrong one. Th
 
 ## Target picture
 
-The planned extensions (mail and Telegram connectors, audit log, approval from the phone, container
-and Kubernetes deployment) are listed in the [README](../README.md#roadmap) and described in
+The planned extensions (Telegram connector, audit log, approval from the phone, Kubernetes deployment) are listed in the [README](../README.md#roadmap) and described in
 [`projektbeschreibung-de.pdf`](projektbeschreibung-de.pdf).

@@ -60,6 +60,7 @@
 		<jsoup.version>1.24.1</jsoup.version>
 		<greenmail.version>2.1.19</greenmail.version>
 		<jsqlparser.version>5.4</jsqlparser.version>
+		<jib.version>3.5.4</jib.version>
 		<jacoco.version>0.8.16</jacoco.version>
 	</properties>
 
