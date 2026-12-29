@@ -42,7 +42,7 @@ java -jar charon-server/target/charon-server-0.3.0-SNAPSHOT.jar
 The server listens on `http://localhost:8080`. Check it:
 
 ```bash
-curl -s http://localhost:8080/actuator/health
+curl -s http://localhost:8080/readyz
 ```
 
 ## Configuration
@@ -55,6 +55,8 @@ All settings are in `charon-server/src/main/resources/application.yml`; the impo
 | `MCP_PROMPTS_DIR` | `./docs/prompts` | Directory with YAML prompt templates |
 | `MCP_PUBLIC_URL` | `http://localhost:8080` | Address under which clients reach the server, without a path; OAuth tokens name it |
 | `MCP_ALLOWED_ORIGINS` | MCP Inspector on `localhost:6274` | Web pages that may call `/mcp` (comma-separated); other origins get `403` |
+| `MCP_MANAGEMENT_PORT` | `8081` | Port of `/actuator` |
+| `MCP_MANAGEMENT_ADDRESS` | `127.0.0.1` | Address on which `/actuator` listens |
 | `MCP_AUTH_MODE` | `none` | `none`, `api-key` or `oauth` |
 | `MCP_API_KEY` | — | Single API key (mode `api-key`) |
 | `MCP_API_KEYS` | — | Several API keys, comma-separated (mode `api-key`) |
@@ -156,9 +158,14 @@ claude mcp add --transport http charon http://localhost:8080/mcp
 
 ## Monitoring
 
+The actuator listens on a port of its own (`8081`) and only on `127.0.0.1`, because it needs no login. To let Prometheus
+or another machine read it, set `MCP_MANAGEMENT_ADDRESS=0.0.0.0` and restrict the port in the network. The main port has
+only `/livez` and `/readyz`.
+
 | Endpoint | Content |
 |---|---|
 | `/actuator/health` | Health |
 | `/actuator/info` | Build info |
 | `/actuator/prometheus` | Metrics for Prometheus |
-| `/actuator/mappings` | All HTTP routes |
+
+To change log levels at run time, add `loggers` to `management.endpoints.web.exposure.include`.

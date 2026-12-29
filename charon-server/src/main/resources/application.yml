@@ -11,10 +11,19 @@ spring:
       - org.springframework.boot.security.oauth2.server.authorization.autoconfigure.servlet.OAuth2AuthorizationServerJwtAutoConfiguration
 
 management:
+  # Not on the port of /mcp and only reachable from this machine
+  server:
+    port: ${MCP_MANAGEMENT_PORT:8081}
+    address: ${MCP_MANAGEMENT_ADDRESS:127.0.0.1}
   endpoints:
     web:
       exposure:
-        include: health,info,prometheus,loggers,mappings
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+        add-additional-paths: true   # /livez and /readyz on the main port, status only
 
   tracing:
     enabled: true

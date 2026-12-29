@@ -71,7 +71,7 @@ an `ArgumentResolver` derives additional template variables for the YAML prompts
 | `capability.ping` | The tool `ping` |
 | `sandbox` | File access inside one root directory: path normalisation, protection against path traversal and symbolic links, extension allow-list, size limit, client-safe exceptions |
 | `prompt` | Prompts from YAML files: load, convert and validate arguments, render |
-| `config` | Sandbox and prompt settings, the security chain for actuator and error pages |
+| `config` | Sandbox and prompt settings, the security chain for everything besides `/mcp` |
 
 `CharonApplication` scans only these packages. The beans of the modules come from the auto-configuration.
 
@@ -149,7 +149,7 @@ The order of the chains matters: Spring Security uses the first chain whose matc
 | 1 | Authorization server (only mode `oauth`) | OAuth endpoints (`/oauth2/*`, OIDC) | Spring Authorization Server defaults, redirect to `/login` |
 | 2 | Login (only mode `oauth`) | `/login`, `/logout`, `/.well-known/oauth-protected-resource` | login form, metadata |
 | 10 | MCP | `/mcp/**` | mode `none`: permit all; `api-key`: `ApiKeyAuthenticationFilter`; `oauth`: Bearer JWT; no HTTP session |
-| 100 | Application (`charon-server`) | everything else | permit all: actuator, error pages |
+| 100 | Application (`charon-server`) | everything else | permit all: `/livez`, `/readyz`, error pages; `/actuator` on its own port, bound to `127.0.0.1` |
 
 The last chain has no matcher and therefore must come last; a regression test (`McpApiKeyAuthTest`) guards this.
 
@@ -192,7 +192,6 @@ first start and readable only by its owner. Several instances may share it. To r
   user logs in again. There is one registered client and no dynamic client registration.
 - All API keys share one identity (`api-key`) and one set of scopes.
 - The parameter `resource` (RFC 8707) is accepted but not evaluated: every access token is for `/mcp`.
-- `/actuator` is open in all modes; keep it off the public network.
 - Streams cannot be resumed with `Last-Event-ID`; the server sends no requests to the client (elicitation, sampling).
 - `resources/subscribe` and `resources/list_changed` follow with the file watcher in stage 3.
 - Sessions are not shared between instances of the server.

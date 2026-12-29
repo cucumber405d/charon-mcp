@@ -110,6 +110,17 @@ class JavaSdkIT {
 	}
 
 	@Test
+	void theActuatorIsNotOnThePublicPort() throws Exception {
+		for (String endpoint : new String[] { "", "/health", "/prometheus", "/loggers", "/mappings" }) {
+			assertThat(server.get(server.url + "/actuator" + endpoint).statusCode()).as(endpoint).isEqualTo(404);
+		}
+		assertThat(server.get(server.url + "/livez").body()).isEqualTo("{\"status\":\"UP\"}");
+
+		assertThat(server.get(server.managementUrl + "/actuator/health").statusCode()).isEqualTo(200);
+		assertThat(server.get(server.managementUrl + "/actuator/loggers").statusCode()).isEqualTo(404);
+	}
+
+	@Test
 	void everyCallIsAuditedAndMeasuredWithoutItsArguments() throws Exception {
 		try (McpSyncClient client = McpClients.sdk(server, null).build()) {
 			client.initialize();
@@ -118,7 +129,7 @@ class JavaSdkIT {
 
 		assertThat(server.output()).contains("tool=fs.create_file risk=WRITE caller=- outcome=ok")
 				.doesNotContain("private-content");
-		assertThat(server.get("/actuator/prometheus").body())
+		assertThat(server.get(server.managementUrl + "/actuator/prometheus").body())
 				.containsPattern("mcp_tool_call_seconds_count\\{[^}]*outcome=\"ok\"[^}]*tool=\"fs.create_file\"");
 	}
 }

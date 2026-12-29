@@ -20,6 +20,7 @@ final class CharonProcess implements AutoCloseable {
 
 	final int port;
 	final String url;
+	final String managementUrl;
 	private final Path log;
 	private final Process process;
 
@@ -35,11 +36,14 @@ final class CharonProcess implements AutoCloseable {
 	private CharonProcess(int port, Path directory, String... arguments) throws Exception {
 		this.port = port;
 		this.url = "http://localhost:" + port;
+		int managementPort = freePort();
+		this.managementUrl = "http://localhost:" + managementPort;
 		Files.createDirectories(directory.resolve("data/sandbox"));
 		Files.createDirectories(directory.resolve("docs/prompts"));
 		log = directory.resolve("server-" + port + ".log");
 		List<String> command = new ArrayList<>(List.of(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
 				"-jar", Path.of(System.getProperty("charon.jar")).toRealPath().toString(), "--server.port=" + port,
+				"--management.server.port=" + managementPort,
 				"--mcp.http.public-url=" + url, "--management.tracing.enabled=false",
 				"--management.otlp.metrics.export.enabled=false"));
 		Collections.addAll(command, arguments);
@@ -63,7 +67,7 @@ final class CharonProcess implements AutoCloseable {
 		Instant end = Instant.now().plusSeconds(60);
 		while (Instant.now().isBefore(end) && process.isAlive()) {
 			try {
-				if (get("/actuator/health").statusCode() == 200) {
+				if (get(url + "/readyz").statusCode() == 200) {
 					return;
 				}
 			} catch (IOException e) {
@@ -74,9 +78,9 @@ final class CharonProcess implements AutoCloseable {
 		throw new IllegalStateException("The server did not start:\n" + output());
 	}
 
-	HttpResponse<String> get(String path) throws IOException, InterruptedException {
+	HttpResponse<String> get(String uri) throws IOException, InterruptedException {
 		try (HttpClient client = HttpClient.newHttpClient()) {
-			return client.send(HttpRequest.newBuilder(URI.create(url + path)).timeout(Duration.ofSeconds(5)).build(),
+			return client.send(HttpRequest.newBuilder(URI.create(uri)).timeout(Duration.ofSeconds(5)).build(),
 					HttpResponse.BodyHandlers.ofString());
 		}
 	}

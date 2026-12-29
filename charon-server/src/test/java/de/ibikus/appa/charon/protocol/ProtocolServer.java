@@ -32,7 +32,7 @@ public class ProtocolServer {
 
 	@BeforeAll
 	public static void start() {
-		context = new SpringApplicationBuilder(CharonApplication.class, Tools.class).run("--server.port=0",
+		context = new SpringApplicationBuilder(CharonApplication.class, Tools.class).run("--server.port=0", "--management.server.port=0",
 				"--mcp.sandbox.prompts.dir=" + PROMPTS, "--mcp.sandbox.root=" + SANDBOX, "--mcp.tools.allowed=",
 				"--mcp.sandbox.prompts.reload=true", "--mcp.sandbox.prompts.reload-interval-seconds=1",
 				"--mcp.server.page-size=3", "--mcp.http.keep-alive=200ms");
