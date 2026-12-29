@@ -1,0 +1,19 @@
+package de.ibikus.appa.charon.api.prompt;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+/** A source of prompts. The set of prompts may change while the server runs. */
+public interface PromptProvider {
+
+	List<PromptDescriptor> list();
+
+	/**
+	 * Renders a prompt.
+	 *
+	 * @param arguments values by argument name; MCP transmits them as strings
+	 * @return empty if this provider has no prompt with that name
+	 */
+	Optional<PromptResult> get(String name, Map<String, String> arguments);
+}

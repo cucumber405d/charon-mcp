@@ -8,7 +8,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -120,11 +119,23 @@ class McpProtocolSchemaTest {
 	}
 
 	@Test
-	@Disabled("Stage 2: prompts/get still returns role 'system' and plain-string content; MCP allows only "
-			+ "'user'/'assistant' and content blocks")
 	void promptsGet() throws Exception {
-		assertResult(rpc("prompts/get", "{\"name\":\"fs.first_lines\",\"arguments\":{\"path\":\"hello.txt\",\"lines\":1}}"),
+		assertResult(rpc("prompts/get", "{\"name\":\"fs.first_lines\",\"arguments\":{\"path\":\"hello.txt\",\"lines\":\"1\"}}"),
 				"GetPromptResult");
+	}
+
+	@Test
+	void toolsCallWithStructuredContent() throws Exception {
+		JsonNode response = rpc("tools/call", "{\"name\":\"fs.list_files\",\"arguments\":{\"path\":\".\"}}");
+		assertResult(response, "CallToolResult");
+		assertThat(response.at("/result/structuredContent/files/0/name").asString()).isEqualTo("hello.txt");
+	}
+
+	@Test
+	void resourceNotFound() throws Exception {
+		JsonNode response = rpc("resources/read", "{\"uri\":\"mcp://fs/missing.txt\"}");
+		assertThat(SCHEMA.violations("JSONRPCErrorResponse", response)).as("%s", response).isEmpty();
+		assertThat(response.at("/error/code").asInt()).isEqualTo(-32002);
 	}
 
 	@Test

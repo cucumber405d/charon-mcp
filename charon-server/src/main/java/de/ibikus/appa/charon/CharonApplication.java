@@ -5,10 +5,9 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 
 import de.ibikus.appa.charon.config.SandboxProperties;
-import de.ibikus.appa.charon.config.ToolPolicyProperties;
 
 @SpringBootApplication
-@EnableConfigurationProperties({ SandboxProperties.class, ToolPolicyProperties.class })
+@EnableConfigurationProperties(SandboxProperties.class)
 public class CharonApplication {
 
 	public static void main(String[] args) {

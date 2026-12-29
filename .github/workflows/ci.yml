@@ -35,7 +35,7 @@ jobs:
         with:
           name: test-reports
           path: |
-            charon-server/target/surefire-reports
-            charon-server/target/site/jacoco
-            charon-server/target/cucumber
+            **/target/surefire-reports
+            **/target/site/jacoco
+            **/target/cucumber
           if-no-files-found: ignore
