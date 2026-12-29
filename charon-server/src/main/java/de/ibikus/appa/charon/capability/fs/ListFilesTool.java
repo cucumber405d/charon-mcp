@@ -37,7 +37,7 @@ class ListFilesTool implements McpTool<ListFilesTool.Input, ListFilesTool.Output
 	@Override
 	public ToolDescriptor descriptor() {
 		return new ToolDescriptor("fs.list_files", "List files",
-				"Lists the files and directories in one directory of the sandbox.", RiskLevel.READ);
+				"Lists the files and directories in one directory of the sandbox.", RiskLevel.READ).requiring(FsScopes.READ);
 	}
 
 	@Override

@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import de.ibikus.appa.charon.api.caller.Caller;
 import de.ibikus.appa.charon.api.error.McpException;
 import de.ibikus.appa.charon.core.handler.InitializeHandler;
 import de.ibikus.appa.charon.core.rpc.JsonRpcMessages;
@@ -55,11 +56,14 @@ public class McpHttpController {
 	private final McpDispatcher dispatcher;
 	private final SessionRegistry sessions;
 	private final HttpTransportProperties properties;
+	private final CallerResolver callers;
 
-	public McpHttpController(McpDispatcher dispatcher, SessionRegistry sessions, HttpTransportProperties properties) {
+	public McpHttpController(McpDispatcher dispatcher, SessionRegistry sessions, HttpTransportProperties properties,
+			CallerResolver callers) {
 		this.dispatcher = dispatcher;
 		this.sessions = sessions;
 		this.properties = properties;
+		this.callers = callers;
 	}
 
 	@PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
@@ -74,7 +78,7 @@ public class McpHttpController {
 			return;
 		}
 		if (InitializeHandler.METHOD.equals(message.path("method").asString("")) && message.has("id")) {
-			initialize(message, request.getUserPrincipal(), response);
+			initialize(message, request, response);
 			return;
 		}
 		Optional<McpSession> session = requireSession(request, response);
@@ -83,9 +87,13 @@ public class McpHttpController {
 		}
 		PostResponse sink = new PostResponse(response, acceptsStream(request));
 		Optional<ObjectNode> result = dispatcher.dispatch(message,
-				RequestContext.of(request.getUserPrincipal(), session.get(), sink));
+				RequestContext.of(callers.resolve(request), session.get(), sink));
 		if (result.isPresent() && isInvalidRequest(result.get())) {
 			writeJson(response, HttpServletResponse.SC_BAD_REQUEST, result.get());
+		} else if (result.isPresent() && errorCode(result.get()) == McpException.INSUFFICIENT_SCOPE) {
+			response.setHeader(HttpHeaders.WWW_AUTHENTICATE, callers.challenge(
+					result.get().at("/error/data/requiredScopes").valueStream().map(JsonNode::asString).toList()));
+			writeJson(response, HttpServletResponse.SC_FORBIDDEN, result.get());
 		} else if (result.isPresent() || message.has("method") && message.has("id")) {
 			sink.finish(result.orElse(null));
 		} else {
@@ -113,7 +121,7 @@ public class McpHttpController {
 				} else if (session.isOpen(number)) {
 					stream.keepAlive();
 					// An open stream counts as use of the session
-					sessions.find(session.id(), request.getUserPrincipal());
+					sessions.find(session.id(), principal(request));
 				}
 			}
 		} catch (IOException e) {
@@ -135,15 +143,18 @@ public class McpHttpController {
 		}
 	}
 
-	private void initialize(JsonNode message, Principal principal, HttpServletResponse response) throws IOException {
-		ObjectNode result = dispatcher.dispatch(message, RequestContext.of(principal, null, sent -> {
+	private void initialize(JsonNode message, HttpServletRequest request, HttpServletResponse response)
+			throws IOException {
+		Caller caller = callers.resolve(request);
+		ObjectNode result = dispatcher.dispatch(message, RequestContext.of(caller, null, sent -> {
 		})).orElseThrow();
 		if (isInvalidRequest(result)) {
 			writeJson(response, HttpServletResponse.SC_BAD_REQUEST, result);
 			return;
 		}
 		if (result.has("result")) {
-			McpSession session = sessions.create(result.at("/result/protocolVersion").asString(), principal);
+			McpSession session = sessions.create(result.at("/result/protocolVersion").asString(),
+					caller.principal().orElse(null));
 			response.setHeader(SESSION_HEADER, session.id());
 		}
 		writeJson(response, HttpServletResponse.SC_OK, result);
@@ -171,7 +182,7 @@ public class McpHttpController {
 			reject(response, HttpServletResponse.SC_BAD_REQUEST, "Missing header " + SESSION_HEADER);
 			return Optional.empty();
 		}
-		Optional<McpSession> session = sessions.find(id, request.getUserPrincipal());
+		Optional<McpSession> session = sessions.find(id, principal(request));
 		if (session.isEmpty()) {
 			reject(response, HttpServletResponse.SC_NOT_FOUND, "Session not found");
 			return session;
@@ -183,6 +194,10 @@ public class McpHttpController {
 			return Optional.empty();
 		}
 		return session;
+	}
+
+	private Principal principal(HttpServletRequest request) {
+		return callers.resolve(request).principal().orElse(null);
 	}
 
 	private static boolean acceptsStream(HttpServletRequest request) {
@@ -203,7 +218,11 @@ public class McpHttpController {
 	}
 
 	private static boolean isInvalidRequest(ObjectNode response) {
-		return response.at("/error/code").asInt(0) == McpException.INVALID_REQUEST;
+		return errorCode(response) == McpException.INVALID_REQUEST;
+	}
+
+	private static int errorCode(ObjectNode response) {
+		return response.at("/error/code").asInt(0);
 	}
 
 	private static void reject(HttpServletResponse response, int status, String message) throws IOException {

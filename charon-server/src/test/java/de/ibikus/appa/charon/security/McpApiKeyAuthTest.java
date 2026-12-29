@@ -1,6 +1,9 @@
 package de.ibikus.appa.charon.security;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.io.IOException;
@@ -23,7 +26,8 @@ import de.ibikus.appa.charon.testsupport.McpSessions;
  * Regression test: in api-key mode the /mcp endpoint must reject requests without a valid key.
  * A catch-all security chain once matched /mcp before the MCP chains and permitted everything.
  */
-@SpringBootTest(properties = { "mcp.auth.mode=api-key", "mcp.auth.apiKey=test-key" })
+@SpringBootTest(properties = { "mcp.auth.mode=api-key", "mcp.auth.apiKey=test-key",
+		"mcp.auth.apiKeys=second-key,third-key", "mcp.auth.api-key-scopes=files:read" })
 @AutoConfigureMockMvc
 class McpApiKeyAuthTest {
 
@@ -42,6 +46,7 @@ class McpApiKeyAuthTest {
 	@DynamicPropertySource
 	static void props(DynamicPropertyRegistry registry) {
 		registry.add("mcp.sandbox.prompts.dir", () -> promptsDir.toString());
+		registry.add("mcp.sandbox.root", () -> promptsDir.toString());
 	}
 
 	@Test
@@ -62,5 +67,30 @@ class McpApiKeyAuthTest {
 		mvc.perform(post("/mcp").contentType(MediaType.APPLICATION_JSON).content(McpSessions.INITIALIZE)
 				.header("Authorization", "Bearer test-key"))
 				.andExpect(status().isOk());
+	}
+
+	@Test
+	void everyKeyOfTheListIsAccepted() throws Exception {
+		mvc.perform(post("/mcp").contentType(MediaType.APPLICATION_JSON).content(McpSessions.INITIALIZE)
+				.header("Authorization", "Bearer third-key"))
+				.andExpect(status().isOk());
+	}
+
+	@Test
+	void aKeyWithoutTheScopeIsRefusedWithAChallenge() throws Exception {
+		McpAuthTestCalls calls = new McpAuthTestCalls(mvc, "test-key");
+
+		calls.tool("fs.list_files", "{\"path\":\".\"}").andExpect(status().isOk())
+				.andExpect(jsonPath("$.result.isError").value(false));
+		calls.tool("fs.create_file", "{\"path\":\"a.txt\",\"content\":\"x\"}").andExpect(status().isForbidden())
+				.andExpect(header().string("WWW-Authenticate", "Bearer error=\"insufficient_scope\", scope=\"files:write\""))
+				.andExpect(jsonPath("$.error.code").value(-32003));
+	}
+
+	@Test
+	void thereIsNoAuthorizationServer() throws Exception {
+		mvc.perform(get("/login")).andExpect(status().isNotFound());
+		mvc.perform(get("/oauth2/authorize")).andExpect(status().isNotFound());
+		mvc.perform(get("/.well-known/oauth-protected-resource")).andExpect(status().isNotFound());
 	}
 }

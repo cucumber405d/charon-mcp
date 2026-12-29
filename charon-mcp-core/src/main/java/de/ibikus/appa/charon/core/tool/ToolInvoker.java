@@ -16,9 +16,10 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * Calls a tool: policy, validation of the arguments, binding, call, validation of the structured result.
+ * Calls a tool: policy, {@link ToolInterceptor}s, validation of the arguments, binding, call, validation of the
+ * structured result.
  * <p>
- * An unknown or denied tool is a protocol error. Everything that fails afterwards is a result with
+ * An unknown or denied tool and a missing scope are protocol errors. Everything that fails afterwards is a result with
  * {@code isError: true}; only messages of {@link ClientSafeException}s reach the client.
  */
 public final class ToolInvoker {
@@ -27,14 +28,26 @@ public final class ToolInvoker {
 
 	private final ToolRegistry registry;
 	private final JsonMapper mapper;
+	private final List<ToolInterceptor> interceptors;
 
-	public ToolInvoker(ToolRegistry registry, JsonMapper mapper) {
+	public ToolInvoker(ToolRegistry registry, JsonMapper mapper, List<ToolInterceptor> interceptors) {
 		this.registry = registry;
 		this.mapper = mapper;
+		this.interceptors = List.copyOf(interceptors);
 	}
 
 	public CallToolResult invoke(String name, ObjectNode arguments, ToolContext context) {
 		RegisteredTool<?, ?> tool = registry.require(name);
+		ToolInterceptor.Chain chain = call -> execute(tool, call.arguments(), call.context());
+		for (ToolInterceptor interceptor : interceptors.reversed()) {
+			ToolInterceptor.Chain next = chain;
+			chain = call -> interceptor.intercept(call, next);
+		}
+		return chain.proceed(new ToolCall(tool.descriptor(), arguments, context));
+	}
+
+	private CallToolResult execute(RegisteredTool<?, ?> tool, ObjectNode arguments, ToolContext context) {
+		String name = tool.definition().name();
 		try {
 			return call(tool, arguments, context);
 		} catch (RuntimeException e) {

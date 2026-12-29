@@ -38,7 +38,11 @@
 		<module>charon-mcp-api</module>
 		<module>charon-mcp-core</module>
 		<module>charon-mcp-transport-http</module>
+		<module>charon-mcp-security</module>
+		<module>charon-mcp-spring-boot-autoconfigure</module>
+		<module>charon-mcp-spring-boot-starter</module>
 		<module>charon-server</module>
+		<module>charon-e2e</module>
 	</modules>
 
 	<properties>
@@ -48,6 +52,7 @@
 		<cucumber.version>8.1.0</cucumber.version>
 		<archunit.version>1.5.1</archunit.version>
 		<jsonschema-generator.version>5.0.0</jsonschema-generator.version>
+		<mcp-java-sdk.version>2.2.1</mcp-java-sdk.version>
 		<jacoco.version>0.8.16</jacoco.version>
 	</properties>
 
@@ -73,6 +78,21 @@
 			<dependency>
 				<groupId>de.ibikus.appa.charon</groupId>
 				<artifactId>charon-mcp-transport-http</artifactId>
+				<version>${project.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>de.ibikus.appa.charon</groupId>
+				<artifactId>charon-mcp-security</artifactId>
+				<version>${project.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>de.ibikus.appa.charon</groupId>
+				<artifactId>charon-mcp-spring-boot-autoconfigure</artifactId>
+				<version>${project.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>de.ibikus.appa.charon</groupId>
+				<artifactId>charon-mcp-spring-boot-starter</artifactId>
 				<version>${project.version}</version>
 			</dependency>
 			<dependency>

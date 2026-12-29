@@ -13,10 +13,7 @@ import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchRule;
 
-/**
- * Architecture rules across all modules. Maven already prevents that api and core see the server; these rules
- * also cover what is still one module.
- */
+/** Architecture rules across all modules. Maven already enforces most of them; these also cover what is one module. */
 @AnalyzeClasses(packages = "de.ibikus.appa.charon", importOptions = ImportOption.DoNotIncludeTests.class)
 class ArchitectureTest {
 
@@ -26,7 +23,7 @@ class ArchitectureTest {
 	static final ArchRule transportKnowsOnlyTheEngine = noClasses()
 			.that().resideInAPackage(ROOT + ".transport..")
 			.should().dependOnClassesThat().resideInAnyPackage(ROOT + ".capability..", ROOT + ".prompt..",
-					ROOT + ".sandbox..", ROOT + ".config..", ROOT + ".security..", ROOT + ".auth..");
+					ROOT + ".sandbox..", ROOT + ".config..", ROOT + ".security..", ROOT + ".autoconfigure..");
 
 	@ArchTest
 	static final ArchRule apiIsPlainJava = classes()
@@ -44,13 +41,13 @@ class ArchitectureTest {
 	static final ArchRule capabilitiesSeeOnlyTheSpi = noClasses()
 			.that().resideInAnyPackage(ROOT + ".capability..", ROOT + ".sandbox..")
 			.should().dependOnClassesThat().resideInAnyPackage(ROOT + ".core..", ROOT + ".prompt..",
-					ROOT + ".transport..", ROOT + ".security..", ROOT + ".auth..");
+					ROOT + ".transport..", ROOT + ".security..", ROOT + ".autoconfigure..");
 
 	@ArchTest
-	static final ArchRule securityIsIndependentOfCapabilities = noClasses()
-			.that().resideInAnyPackage(ROOT + ".security..", ROOT + ".auth..")
+	static final ArchRule reusableModulesDoNotKnowTheServer = noClasses()
+			.that().resideInAnyPackage(ROOT + ".security..", ROOT + ".autoconfigure..")
 			.should().dependOnClassesThat().resideInAnyPackage(ROOT + ".capability..", ROOT + ".prompt..",
-					ROOT + ".sandbox..");
+					ROOT + ".sandbox..", ROOT + ".config..");
 
 	@ArchTest
 	static final ArchRule noCyclesBetweenPackages = slices().matching(ROOT + ".(*)..").should().beFreeOfCycles();

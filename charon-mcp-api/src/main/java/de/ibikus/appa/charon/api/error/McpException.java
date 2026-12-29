@@ -1,5 +1,6 @@
 package de.ibikus.appa.charon.api.error;
 
+import java.util.Collection;
 import java.util.Map;
 
 /**
@@ -17,6 +18,9 @@ public class McpException extends RuntimeException implements ClientSafeExceptio
 	public static final int INTERNAL_ERROR = -32603;
 	/** MCP 2025-11-25; revision 2026-07-28 uses {@link #INVALID_PARAMS} instead. */
 	public static final int RESOURCE_NOT_FOUND = -32002;
+
+	/** Specific to Charon. Over HTTP the response has the status 403 and names the scopes. */
+	public static final int INSUFFICIENT_SCOPE = -32003;
 
 	private final int code;
 	private final transient Map<String, Object> data;
@@ -37,6 +41,12 @@ public class McpException extends RuntimeException implements ClientSafeExceptio
 
 	public static McpException resourceNotFound(String uri) {
 		return new McpException(RESOURCE_NOT_FOUND, "Resource not found", Map.of("uri", uri));
+	}
+
+	/** The caller is known but lacks a scope; the client can ask the user for it and repeat the request. */
+	public static McpException insufficientScope(Collection<String> required) {
+		return new McpException(INSUFFICIENT_SCOPE, "Insufficient scope",
+				Map.of("requiredScopes", required.stream().sorted().toList()));
 	}
 
 	public int code() {

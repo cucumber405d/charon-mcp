@@ -28,6 +28,11 @@ class FsPathCompletion implements CompletionProvider {
 	}
 
 	@Override
+	public Set<String> requiredScopes() {
+		return Set.of(FsScopes.READ);
+	}
+
+	@Override
 	public List<String> complete(CompletionRequest request) {
 		boolean isPath = switch (request.reference()) {
 		case CompletionRequest.Prompt prompt -> PROMPT_ARGUMENTS.contains(request.argument());

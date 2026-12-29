@@ -34,7 +34,8 @@ class WriteFileTool implements McpTool<WriteFileTool.Input, Void> {
 	@Override
 	public ToolDescriptor descriptor() {
 		return new ToolDescriptor("fs.write_file", "Write file",
-				"Replaces the content of an existing UTF-8 text file in the sandbox.", RiskLevel.WRITE, OVERWRITES);
+				"Replaces the content of an existing UTF-8 text file in the sandbox.", RiskLevel.WRITE, OVERWRITES)
+				.requiring(FsScopes.WRITE);
 	}
 
 	@Override

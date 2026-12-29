@@ -2,6 +2,7 @@ package de.ibikus.appa.charon.capability.fs;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
@@ -34,6 +35,11 @@ class FsArgumentResolver implements ArgumentResolver {
 	FsArgumentResolver(SandboxService sandbox, FsResourceProvider resources) {
 		this.sandbox = sandbox;
 		this.resources = resources;
+	}
+
+	@Override
+	public Set<String> requiredScopes() {
+		return Set.of(FsScopes.READ);
 	}
 
 	@Override

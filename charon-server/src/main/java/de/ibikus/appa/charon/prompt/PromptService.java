@@ -10,6 +10,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
+import de.ibikus.appa.charon.api.caller.Caller;
 import de.ibikus.appa.charon.api.prompt.ArgumentResolver;
 import de.ibikus.appa.charon.api.prompt.PromptArgument;
 import de.ibikus.appa.charon.api.prompt.PromptDescriptor;
@@ -44,7 +45,7 @@ public class PromptService implements PromptProvider {
 	}
 
 	@Override
-	public Optional<PromptResult> get(String name, Map<String, String> arguments) {
+	public Optional<PromptResult> get(String name, Map<String, String> arguments, Caller caller) {
 		PromptDefinition prompt = loader.getByName(name);
 		if (prompt == null) {
 			return Optional.empty();
@@ -52,7 +53,8 @@ public class PromptService implements PromptProvider {
 		log.debug("Rendering prompt '{}' version={}", name, prompt.getVersion());
 		Map<String, Object> converted = validator.convertAndValidate(prompt.getInputSchema(), arguments);
 		Map<String, Object> variables = new HashMap<>(converted);
-		resolvers.forEach(resolver -> variables.putAll(resolver.resolve(converted)));
+		resolvers.stream().filter(resolver -> caller.hasScopes(resolver.requiredScopes()))
+				.forEach(resolver -> variables.putAll(resolver.resolve(converted)));
 		return Optional.of(new PromptResult(prompt.getDescription(),
 				renderer.render(prompt.getMessagesTemplate(), variables)));
 	}

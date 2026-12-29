@@ -25,7 +25,8 @@ jobs:
           java-version: '25'
           cache: maven
 
-      # Unit, architecture (ArchUnit), MCP schema contract, MockMvc and Cucumber tests; JaCoCo coverage gate
+      # Unit, architecture (ArchUnit), MCP schema contract, MockMvc and Cucumber tests; JaCoCo coverage gate;
+      # E2E tests of the packaged server with the MCP Java SDK and the MCP Inspector
       - name: Build and test
         run: ./mvnw -B -ntp verify
 
@@ -36,6 +37,7 @@ jobs:
           name: test-reports
           path: |
             **/target/surefire-reports
+            **/target/failsafe-reports
             **/target/site/jacoco
             **/target/cucumber
           if-no-files-found: ignore

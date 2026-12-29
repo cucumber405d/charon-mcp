@@ -32,11 +32,15 @@ platform.
 - Cursor pagination for all list methods
 - Tool policy: allow-list; every tool declares a risk level
 - Prompt templates in YAML; arguments converted and validated against JSON Schema, then rendered (`docs/prompts`)
-- Three security modes: `none`, `api-key`, `oauth` (built-in OAuth 2.1 authorization server with PKCE, JWT
-  resource server, discovery under `/.well-known`)
+- Three security modes: `none`, `api-key`, `oauth` (built-in OAuth 2.1 authorization server with PKCE, consent
+  page and a signing key that survives restarts)
+- Scopes on tools and resources: a client with `files:read` cannot change files; a refused call names the missing scope
+- Audit line, metric and trace span for every tool call, without its arguments
+- Usable in other applications: `charon-mcp-spring-boot-starter` turns a Spring Boot application into an MCP server
 - Observability: Actuator, Prometheus metrics, OpenTelemetry tracing, structured JSON logs
 - Tests: unit tests, BDD scenarios with Cucumber, architecture rules (ArchUnit) and a contract test that checks every
-  response against the official MCP JSON Schema; coverage gate with JaCoCo; CI on GitHub Actions
+  response against the official MCP JSON Schema; end-to-end tests of the packaged server with the MCP Java SDK and the
+  MCP Inspector; coverage gate with JaCoCo; CI on GitHub Actions
 
 ## Roadmap
 
@@ -44,7 +48,7 @@ platform.
 - PostgreSQL connector: tables as resources, read-only queries with limits
 - Mail connector (IMAP/SMTP): search and summarise mail, drafts, sending only after confirmation
 - Telegram connector: messages, notifications, human-in-the-loop approval from the phone
-- Audit log of every tool call, container image, deployment to Kubernetes, CI with GitHub Actions
+- Persistent audit log, container image, deployment to Kubernetes
 
 The target picture is described in [`docs/projektbeschreibung-de.pdf`](docs/projektbeschreibung-de.pdf) (German, one page).
 
