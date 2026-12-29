@@ -2,7 +2,7 @@ package de.ibikus.mcpserver.tools.impl;
 
 import de.ibikus.mcpserver.tools.FileTool;
 import de.ibikus.mcpserver.tools.ToolRiskLevel;
-import de.ibikus.mcpserver.sandbox.SandboxServiceImpl;
+import de.ibikus.mcpserver.sandbox.SandboxService;
 import de.ibikus.mcpserver.sandbox.FileInfo;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -17,10 +17,10 @@ import java.util.Map;
 @Component
 public class ListFilesTool implements FileTool<ListFilesTool.ListFilesInput> {
 
-	private final SandboxServiceImpl sandboxService;
+	private final SandboxService sandboxService;
 
 	@Autowired
-	public ListFilesTool(SandboxServiceImpl sandboxService) {
+	public ListFilesTool(SandboxService sandboxService) {
 		this.sandboxService = sandboxService;
 	}
 
@@ -41,7 +41,7 @@ public class ListFilesTool implements FileTool<ListFilesTool.ListFilesInput> {
 	
 	@Override
 	public boolean isReadOnly() {
-		return false;
+		return true;
 	}
 
 	@Override
@@ -64,7 +64,7 @@ public class ListFilesTool implements FileTool<ListFilesTool.ListFilesInput> {
 	            m.put("name", file.getName());
 	            m.put("size", file.getSize());
 	            m.put("directory", file.isDirectory());
-	            m.put("uri", "mcp://fs/" + file.getName()); // если хочешь совместить с resources
+	            m.put("uri", "mcp://fs/" + file.getPath());
 	            m.put("mimeType", file.getMimeType());
 	            return m;
 	        })

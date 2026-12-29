@@ -2,6 +2,9 @@
 # Activate with: --spring.profiles.active=debug
 logging:
   level:
+    # Charon itself: request method/id/session, file operations (never bodies or file contents)
+    "[de.ibikus.mcpserver]": DEBUG
+
     # Кто и как выбирает контроллеры, produces/consumes, negotiation по Accept
     org.springframework.web: DEBUG
 

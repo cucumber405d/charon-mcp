@@ -34,6 +34,7 @@ public class SandboxFileSteps {
 		SandboxProperties props = new SandboxProperties();
 		props.setRoot(sandboxRoot);
 		props.setMaxFileSizeBytes(10_000);
+		props.setAllowedExtensions(List.of("txt", "md"));
 
 		SandboxPathResolver resolver = new SandboxPathResolver(props);
 		sandboxService = new SandboxServiceImpl(resolver, props);
@@ -91,6 +92,23 @@ public class SandboxFileSteps {
 		} catch (Exception e) {
 			lastException = e;
 		}
+	}
+
+	@When("I try to create a file {string} with content {string}")
+	public void i_try_to_create_a_file_with_content(String fileName, String content) {
+		try {
+			sandboxService.createFile(fileName, content);
+			lastException = null;
+		} catch (Exception e) {
+			lastException = e;
+		}
+	}
+
+	@Given("a symbolic link {string} in the sandbox pointing to a directory outside with file {string}")
+	public void a_symbolic_link_pointing_outside(String linkName, String fileName) throws IOException {
+		Path outside = Files.createTempDirectory("mcp-outside-");
+		Files.writeString(outside.resolve(fileName), "TOP SECRET");
+		de.ibikus.mcpserver.testsupport.Symlinks.createOrSkip(sandboxRoot.resolve(linkName), outside);
 	}
 
 	@Then("access should be denied")

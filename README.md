@@ -16,8 +16,12 @@ platform.
 - MCP over JSON-RPC 2.0 at `POST /mcp`: `initialize`, `ping`, `tools/list`, `tools/call`, `resources/list`,
   `resources/read`, `resources/templates/list`, `prompts/list`, `prompts/get`
 - File tools in a sandbox: `fs.read_file`, `fs.list_files`, `fs.create_file`, `fs.write_file`, `fs.delete_file`,
-  `fs.list_resources`; protection against path traversal, size and file-type limits
-- Every tool publishes its input as a JSON Schema in `tools/list` (`src/main/resources/mcp/schemas`)
+  `fs.list_resources`; protection against path traversal and symbolic links pointing outside, allow-list of file
+  extensions, size limit
+- Tool failures come back as results with `isError: true` and a message the model can act on; server paths and
+  file contents never reach the client or the log
+- Every tool publishes its input as a JSON Schema in `tools/list` (`src/main/resources/mcp/schemas`); arguments are
+  validated against it before the call
 - Tool policy: allow-list; every tool declares a risk level
 - Prompt templates in YAML; arguments validated against JSON Schema, then rendered (`docs/prompts`)
 - Three security modes: `none`, `api-key`, `oauth` (built-in OAuth 2.1 authorization server with PKCE, JWT
@@ -27,7 +31,6 @@ platform.
 
 ## Roadmap
 
-- Validate tool arguments against their JSON Schema before the call (today: binding to typed input classes)
 - Use the risk levels: human-in-the-loop approval for writing and destructive tools
 - PostgreSQL connector: tables as resources, read-only queries with limits
 - Mail connector (IMAP/SMTP): search and summarise mail, drafts, sending only after confirmation

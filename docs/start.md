@@ -54,7 +54,10 @@ export MCP_PROMPTS_DIR=D:/appa/mcp/prompts
 java -jar target/mcp-server-0.0.1-SNAPSHOT.jar
 ```
 
-Verbose logging of routing, content negotiation and security:
+Which file types the file tools may touch is set in `application.yml` under `mcp.sandbox.allowed-extensions`
+(default: `txt`, `md`, `json`, `pdf`). Files with other extensions or without one are refused.
+
+Verbose logging of Charon (method, id and session of each request), routing, content negotiation and security:
 
 ```bash
 java -jar target/mcp-server-0.0.1-SNAPSHOT.jar --spring.profiles.active=debug

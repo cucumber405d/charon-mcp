@@ -28,5 +28,13 @@ Feature: Sandbox file operations
     And a file "b.txt" with content "B"
     When I list files in the sandbox root
     Then I should see files "a.txt" and "b.txt"
-    
-    
+
+  Scenario: Deny a file with a forbidden extension
+    When I try to create a file "evil.exe" with content "MZ"
+    Then access should be denied
+    And the file "evil.exe" should not exist
+
+  Scenario: Deny reading through a symbolic link that points outside the sandbox
+    Given a symbolic link "link" in the sandbox pointing to a directory outside with file "secret.txt"
+    When I try to read file "link/secret.txt"
+    Then access should be denied

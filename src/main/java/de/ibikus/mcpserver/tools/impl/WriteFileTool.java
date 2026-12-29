@@ -2,17 +2,17 @@ package de.ibikus.mcpserver.tools.impl;
 
 import de.ibikus.mcpserver.tools.FileTool;
 import de.ibikus.mcpserver.tools.ToolRiskLevel;
-import de.ibikus.mcpserver.sandbox.SandboxServiceImpl;
+import de.ibikus.mcpserver.sandbox.SandboxService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 @Component
 public class WriteFileTool implements FileTool<WriteFileTool.WriteFileInput> {
 
-	private final SandboxServiceImpl sandboxService;
+	private final SandboxService sandboxService;
 
 	@Autowired
-	public WriteFileTool(SandboxServiceImpl sandboxService) {
+	public WriteFileTool(SandboxService sandboxService) {
 		this.sandboxService = sandboxService;
 	}
 

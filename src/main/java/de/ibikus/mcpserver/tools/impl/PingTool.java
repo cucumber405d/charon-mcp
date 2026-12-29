@@ -3,7 +3,7 @@ package de.ibikus.mcpserver.tools.impl;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-import de.ibikus.mcpserver.sandbox.SandboxServiceImpl;
+import de.ibikus.mcpserver.sandbox.SandboxService;
 import de.ibikus.mcpserver.tools.FileTool;
 import de.ibikus.mcpserver.tools.ToolRiskLevel;
 
@@ -12,10 +12,10 @@ public class PingTool implements FileTool<PingTool.PingInput> {
 	
 	public static record PingInput() {}
 
-	private final SandboxServiceImpl sandboxService;
+	private final SandboxService sandboxService;
 
 	@Autowired
-	public PingTool(SandboxServiceImpl sandboxService) {
+	public PingTool(SandboxService sandboxService) {
 		this.sandboxService = sandboxService;
 	}
 	
