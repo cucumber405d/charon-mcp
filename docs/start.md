@@ -4,7 +4,7 @@ Commands to build, run and try Charon.
 
 ## Requirements
 
-- JDK 17 or newer
+- JDK 25
 - Nothing else: Maven comes with the wrapper (`./mvnw`, on Windows `mvnw.cmd`)
 
 ## Build and test
@@ -13,7 +13,16 @@ Commands to build, run and try Charon.
 ./mvnw clean verify
 ```
 
-The jar is `target/mcp-server-0.0.1-SNAPSHOT.jar`.
+The jar is `charon-server/target/charon-server-0.3.0-SNAPSHOT.jar`.
+
+Besides unit tests the build runs the Cucumber scenarios, the architecture rules (ArchUnit), the MCP schema contract
+test and a JaCoCo coverage gate. Reports:
+
+| Report | Path |
+|---|---|
+| Test results | `charon-server/target/surefire-reports/` |
+| Coverage | `charon-server/target/site/jacoco/index.html` |
+| Cucumber | `charon-server/target/cucumber/*.html` |
 
 ## Run
 
@@ -21,9 +30,9 @@ Start from the project root, so that the default paths resolve:
 
 ```bash
 mkdir -p data/sandbox
-java -jar target/mcp-server-0.0.1-SNAPSHOT.jar
+java -jar charon-server/target/charon-server-0.3.0-SNAPSHOT.jar
 # or, without building a jar:
-./mvnw spring-boot:run
+./mvnw -pl charon-server spring-boot:run   # runs with the repository root as working directory
 ```
 
 The server listens on `http://localhost:8080`. Check it:
@@ -51,7 +60,7 @@ Example on Windows (Git Bash):
 ```bash
 export MCP_SANDBOX_ROOT=D:/appa/mcp-sandbox
 export MCP_PROMPTS_DIR=D:/appa/mcp/prompts
-java -jar target/mcp-server-0.0.1-SNAPSHOT.jar
+java -jar charon-server/target/charon-server-0.3.0-SNAPSHOT.jar
 ```
 
 Which file types the file tools may touch is set in `application.yml` under `mcp.sandbox.allowed-extensions`
@@ -60,7 +69,7 @@ Which file types the file tools may touch is set in `application.yml` under `mcp
 Verbose logging of Charon (method, id and session of each request), routing, content negotiation and security:
 
 ```bash
-java -jar target/mcp-server-0.0.1-SNAPSHOT.jar --spring.profiles.active=debug
+java -jar charon-server/target/charon-server-0.3.0-SNAPSHOT.jar --spring.profiles.active=debug
 ```
 
 ## Try it with curl
@@ -86,7 +95,7 @@ More calls: [`examples/json-rpc.md`](examples/json-rpc.md).
 **`api-key`**: every request to `/mcp` needs the key as a Bearer token.
 
 ```bash
-MCP_AUTH_MODE=api-key MCP_API_KEY=my-secret java -jar target/mcp-server-0.0.1-SNAPSHOT.jar
+MCP_AUTH_MODE=api-key MCP_API_KEY=my-secret java -jar charon-server/target/charon-server-0.3.0-SNAPSHOT.jar
 
 curl -s -X POST http://localhost:8080/mcp \
   -H "Authorization: Bearer my-secret" \
@@ -106,7 +115,7 @@ The registered public client is `mcp-inspector` with the redirect URIs `http://l
 `.../callback/debug`, scopes `openid`, `profile`, `mcp`.
 
 ```bash
-MCP_AUTH_MODE=oauth MCP_USER_PASSWORD=my-password java -jar target/mcp-server-0.0.1-SNAPSHOT.jar
+MCP_AUTH_MODE=oauth MCP_USER_PASSWORD=my-password java -jar charon-server/target/charon-server-0.3.0-SNAPSHOT.jar
 ```
 
 The signing key is generated at start, so tokens become invalid after a restart.

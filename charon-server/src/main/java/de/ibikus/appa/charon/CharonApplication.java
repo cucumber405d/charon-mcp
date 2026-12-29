@@ -12,13 +12,7 @@ import de.ibikus.appa.charon.config.ToolPolicyProperties;
 public class CharonApplication {
 
 	public static void main(String[] args) {
-
-		System.out.println("=== STDOUT BEFORE SPRING ===");
-		System.err.println("=== STDERR BEFORE SPRING ===");
 		SpringApplication.run(CharonApplication.class, args);
-		System.out.println("=== STDOUT AFTER SPRING ===");
-		System.err.println("=== STDERR AFTER SPRING ===");
-
 	}
 
 }

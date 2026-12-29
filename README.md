@@ -1,5 +1,7 @@
 # Charon — MCP server in Java
 
+[![CI](https://github.com/cucumber405d/charon-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/cucumber405d/charon-mcp/actions/workflows/ci.yml)
+
 Charon is a server for the [Model Context Protocol](https://modelcontextprotocol.io) (MCP), written in Java with
 Spring Boot. It gives LLM clients such as Claude, IDE assistants and the agents of the Appa platform controlled
 access to external systems through standard MCP **tools**, **resources** and **prompts**.
@@ -27,7 +29,8 @@ platform.
 - Three security modes: `none`, `api-key`, `oauth` (built-in OAuth 2.1 authorization server with PKCE, JWT
   resource server, discovery under `/.well-known`)
 - Observability: Actuator, Prometheus metrics, OpenTelemetry tracing, structured JSON logs
-- Tests: JUnit 5 and BDD scenarios with Cucumber
+- Tests: unit tests, BDD scenarios with Cucumber, architecture rules (ArchUnit) and a contract test that checks every
+  response against the official MCP JSON Schema; coverage gate with JaCoCo; CI on GitHub Actions
 
 ## Roadmap
 
@@ -44,7 +47,7 @@ The target picture is described in [`docs/projektbeschreibung-de.pdf`](docs/proj
 ```bash
 ./mvnw clean verify                       # build and run the tests (Windows: mvnw.cmd)
 mkdir -p data/sandbox
-java -jar target/mcp-server-0.0.1-SNAPSHOT.jar
+java -jar charon-server/target/charon-server-0.3.0-SNAPSHOT.jar
 ```
 
 ```bash
@@ -63,12 +66,13 @@ Configuration, security modes and connecting a client: [`docs/start.md`](docs/st
 | [`docs/architecture.md`](docs/architecture.md) | Components, request flow, security chains, known limits |
 | [`docs/examples/json-rpc.md`](docs/examples/json-rpc.md) | JSON-RPC calls with curl |
 | [`docs/prompts/README.md`](docs/prompts/README.md) | Prompt template format and examples |
+| [`docs/plan/2026-12-29-improvement-plan.md`](docs/plan/2026-12-29-improvement-plan.md) | Review and roadmap (Russian) |
 
 ## Tech stack
 
-Java 17 · Spring Boot 3.3 · Spring Security · Spring Authorization Server · OAuth 2.1 / JWT · Jackson (JSON, YAML) ·
-networknt JSON Schema Validator · Micrometer · OpenTelemetry · Prometheus · Logback / Logstash encoder · JUnit 5 ·
-Cucumber · Maven
+Java 25 · Spring Boot 4.2 · Spring Security 7 (incl. authorization server) · OAuth 2.1 / JWT · Jackson 3 (JSON, YAML) ·
+networknt JSON Schema Validator · Micrometer · OpenTelemetry · Prometheus · Logback / Logstash encoder · JUnit 6 ·
+Cucumber · ArchUnit · JaCoCo · Maven (multi-module) · GitHub Actions
 
 ## License
 

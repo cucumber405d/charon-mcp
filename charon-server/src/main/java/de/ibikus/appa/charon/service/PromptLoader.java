@@ -172,7 +172,7 @@ public class PromptLoader {
                     // Jackson 3 exceptions are unchecked and no longer IOExceptions
                     String msg = "Failed to read/parse prompt file: " + file.getFileName() + " -> " + e.getMessage();
                     if (failFast) {
-                        throw new RuntimeException(msg, e);
+                        throw new IllegalStateException(msg, e);
                     } else {
                         log.warn(msg, e);
                     }
@@ -181,7 +181,7 @@ public class PromptLoader {
         } catch (IOException e) {
             String msg = "Failed to list prompt directory: " + dirPath.toAbsolutePath() + " -> " + e.getMessage();
             if (failFast) {
-                throw new RuntimeException(msg, e);
+                throw new IllegalStateException(msg, e);
             } else {
                 log.warn(msg, e);
                 this.definitions = Collections.emptyMap();

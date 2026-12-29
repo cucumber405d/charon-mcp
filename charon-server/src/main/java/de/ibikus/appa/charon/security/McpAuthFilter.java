@@ -46,8 +46,6 @@ public class McpAuthFilter extends OncePerRequestFilter {
   @Override
   protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res, FilterChain chain)
       throws ServletException, IOException {
-	  
-	  System.out.println("McpAuthFilter HIT " + req.getMethod() + " " + req.getRequestURI());
 
     String traceId = firstNonBlank(MDC.get("traceId"), MDC.get("trace_id"), MDC.get("X-B3-TraceId"), "-");
     String spanId  = firstNonBlank(MDC.get("spanId"),  MDC.get("span_id"),  MDC.get("X-B3-SpanId"),  "-");

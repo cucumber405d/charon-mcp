@@ -12,7 +12,7 @@ import static io.cucumber.junit.platform.engine.Constants.PLUGIN_PROPERTY_NAME;
 @IncludeEngines("cucumber")
 @SelectClasspathResource("features/sandbox_file_operations.feature")
 @ConfigurationParameter(key = GLUE_PROPERTY_NAME, value = "de.ibikus.appa.charon.sandbox.bdd")
-@ConfigurationParameter(key = PLUGIN_PROPERTY_NAME, value = "pretty")
+@ConfigurationParameter(key = PLUGIN_PROPERTY_NAME, value = "pretty, html:target/cucumber/sandbox.html")
 public class SandboxCucumberTest {
 }
 

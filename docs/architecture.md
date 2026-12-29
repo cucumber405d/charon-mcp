@@ -10,7 +10,15 @@ MCP client ──HTTP──▶ Security filter chains ──▶ McpRpcController
                                                        └─▶ PromptService ─▶ PromptLoader, PromptParamResolver, PromptTemplateRenderer
 ```
 
-One Spring Boot application, package root `de.ibikus.mcpserver`.
+One Spring Boot application, package root `de.ibikus.appa.charon`.
+
+| Maven module | Content |
+|---|---|
+| `charon-parent` (root `pom.xml`) | Versions (Spring Boot 4.2 parent, Cucumber BOM, networknt, ArchUnit, JaCoCo), module list |
+| `charon-server` | The runnable server: protocol, security, file tools, prompts |
+
+The SPI (`charon-mcp-api`), the engine (`charon-mcp-core`) and the capability modules follow in stage 2 of the
+[improvement plan](plan/2026-12-29-improvement-plan.md); the package rules below already prepare these boundaries.
 
 ## Packages
 
@@ -76,6 +84,17 @@ The order of the chains matters: Spring Security uses the first chain whose matc
 | 100 | Web app | everything else | `/login` form, actuator, `/.well-known`, permit all |
 
 The web-app chain has no matcher and therefore must come last; a regression test (`McpApiKeyAuthTest`) guards this.
+
+## Tests and rules
+
+| Kind | Where | What it checks |
+|---|---|---|
+| Unit | `*Test` next to the code | Sandbox (incl. symbolic links), prompts, validators |
+| Protocol (MockMvc) | `controller/*Test` | JSON-RPC errors, `isError`, schema validation of arguments, no data in logs |
+| MCP contract | `McpProtocolSchemaTest` | Every response against the official MCP JSON Schema 2025-11-25 (`src/test/resources/mcp-schema`); `prompts/get` is disabled until stage 2 |
+| BDD | `src/test/resources/features`, `*CucumberTest` | Sandbox and tool registry behaviour in Gherkin |
+| Architecture | `ArchitectureTest` | Layering, no package cycles (one known cycle tools ↔ service until stage 2), no standard streams, no field injection, no generic exceptions |
+| Coverage | JaCoCo in `charon-server/pom.xml` | Line coverage gate, raised stage by stage |
 
 ## Known limits
 
