@@ -22,10 +22,13 @@ platform.
   extensions, size limit
 - Tool failures come back as results with `isError: true` and a message the model can act on; server paths and
   file contents never reach the client or the log
-- Every tool publishes its input as a JSON Schema in `tools/list` (`src/main/resources/mcp/schemas`); arguments are
-  validated against it before the call
+- Every tool publishes JSON Schemas for input and output in `tools/list`, generated from its Java records; arguments
+  are validated before the call, results come back as `structuredContent` and text
+- Extensible through an SPI (`charon-mcp-api`): a tool, resource provider or prompt provider is a Spring bean, the
+  engine registers it without changes to the server
+- Cursor pagination for all list methods
 - Tool policy: allow-list; every tool declares a risk level
-- Prompt templates in YAML; arguments validated against JSON Schema, then rendered (`docs/prompts`)
+- Prompt templates in YAML; arguments converted and validated against JSON Schema, then rendered (`docs/prompts`)
 - Three security modes: `none`, `api-key`, `oauth` (built-in OAuth 2.1 authorization server with PKCE, JWT
   resource server, discovery under `/.well-known`)
 - Observability: Actuator, Prometheus metrics, OpenTelemetry tracing, structured JSON logs
@@ -71,7 +74,7 @@ Configuration, security modes and connecting a client: [`docs/start.md`](docs/st
 ## Tech stack
 
 Java 25 · Spring Boot 4.2 · Spring Security 7 (incl. authorization server) · OAuth 2.1 / JWT · Jackson 3 (JSON, YAML) ·
-networknt JSON Schema Validator · Micrometer · OpenTelemetry · Prometheus · Logback / Logstash encoder · JUnit 6 ·
+networknt JSON Schema Validator · victools JSON Schema Generator · Micrometer · OpenTelemetry · Prometheus · Logback / Logstash encoder · JUnit 6 ·
 Cucumber · ArchUnit · JaCoCo · Maven (multi-module) · GitHub Actions
 
 ## License

@@ -1,21 +1,20 @@
 package de.ibikus.appa.charon.config;
 
+import java.util.Set;
+
 import org.springframework.boot.context.properties.ConfigurationProperties;
-import org.springframework.validation.annotation.Validated;
+import org.springframework.boot.context.properties.bind.DefaultValue;
 
-import java.util.ArrayList;
-import java.util.List;
-
+/**
+ * Which tools are available.
+ *
+ * @param allowed names of the allowed tools; empty allows all
+ * @param denied  names of the denied tools; wins over {@code allowed}
+ */
 @ConfigurationProperties(prefix = "mcp.tools")
-@Validated
-public class ToolPolicyProperties {
+public record ToolPolicyProperties(@DefaultValue Set<String> allowed, @DefaultValue Set<String> denied) {
 
-    private List<String> allowed = new ArrayList<>();
-    private List<String> denied = new ArrayList<>();
-
-    public List<String> getAllowed() { return allowed; }
-    public void setAllowed(List<String> allowed) { this.allowed = allowed; }
-
-    public List<String> getDenied() { return denied; }
-    public void setDenied(List<String> denied) { this.denied = denied; }
+	public boolean permits(String toolName) {
+		return (allowed.isEmpty() || allowed.contains(toolName)) && !denied.contains(toolName);
+	}
 }

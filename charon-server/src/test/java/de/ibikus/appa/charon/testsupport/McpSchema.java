@@ -8,7 +8,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import com.networknt.schema.Schema;
 
-import de.ibikus.appa.charon.service.JsonSchemas;
+import de.ibikus.appa.charon.core.schema.JsonSchemas;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;

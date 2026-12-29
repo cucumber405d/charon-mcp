@@ -20,8 +20,8 @@ test and a JaCoCo coverage gate. Reports:
 
 | Report | Path |
 |---|---|
-| Test results | `charon-server/target/surefire-reports/` |
-| Coverage | `charon-server/target/site/jacoco/index.html` |
+| Test results | `charon-*/target/surefire-reports/` |
+| Coverage | `charon-mcp-core/target/site/jacoco/index.html`, `charon-server/target/site/jacoco/index.html` |
 | Cucumber | `charon-server/target/cucumber/*.html` |
 
 ## Run
@@ -43,7 +43,7 @@ curl -s http://localhost:8080/actuator/health
 
 ## Configuration
 
-All settings are in `src/main/resources/application.yml`; the important ones can be set from the environment.
+All settings are in `charon-server/src/main/resources/application.yml`; the important ones can be set from the environment.
 
 | Variable | Default | Meaning |
 |---|---|---|

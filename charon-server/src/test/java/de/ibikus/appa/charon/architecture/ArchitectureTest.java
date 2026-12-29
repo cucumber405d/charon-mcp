@@ -1,6 +1,6 @@
 package de.ibikus.appa.charon.architecture;
 
-import static com.tngtech.archunit.base.DescribedPredicate.describe;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.library.GeneralCodingRules.NO_CLASSES_SHOULD_ACCESS_STANDARD_STREAMS;
 import static com.tngtech.archunit.library.GeneralCodingRules.NO_CLASSES_SHOULD_THROW_GENERIC_EXCEPTIONS;
@@ -8,15 +8,14 @@ import static com.tngtech.archunit.library.GeneralCodingRules.NO_CLASSES_SHOULD_
 import static com.tngtech.archunit.library.GeneralCodingRules.NO_CLASSES_SHOULD_USE_JAVA_UTIL_LOGGING;
 import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 
-import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchRule;
 
 /**
- * Architecture rules of the current single module. They become module boundaries (api, core, capabilities)
- * in stage 2 of the improvement plan.
+ * Architecture rules across all modules. Maven already prevents that api and core see the server; these rules
+ * also cover what is still one module.
  */
 @AnalyzeClasses(packages = "de.ibikus.appa.charon", importOptions = ImportOption.DoNotIncludeTests.class)
 class ArchitectureTest {
@@ -30,35 +29,34 @@ class ArchitectureTest {
 			.because("nothing may depend on the HTTP layer");
 
 	@ArchTest
-	static final ArchRule sandboxKnowsOnlyItsConfigurationAndErrors = noClasses()
-			.that().resideInAPackage(ROOT + ".sandbox..")
-			.should().dependOnClassesThat().resideInAnyPackage(ROOT + ".service..", ROOT + ".tools..",
-					ROOT + ".controller..", ROOT + ".security..", ROOT + ".auth..", ROOT + ".dto..")
-			.because("the sandbox is the lowest layer of the file capability");
+	static final ArchRule apiIsPlainJava = classes()
+			.that().resideInAPackage(ROOT + ".api..")
+			.should().onlyDependOnClassesThat().resideInAnyPackage(ROOT + ".api..", "java..", "com.fasterxml.jackson.annotation..")
+			.because("a capability must not inherit any framework from the SPI");
 
 	@ArchTest
-	static final ArchRule errorAndDtoAreLeaves = noClasses()
-			.that().resideInAnyPackage(ROOT + ".error..", ROOT + ".dto..")
-			.should().dependOnClassesThat(describe("other Charon classes",
-					(JavaClass c) -> c.getPackageName().startsWith(ROOT)
-							&& !c.getPackageName().startsWith(ROOT + ".error")
-							&& !c.getPackageName().startsWith(ROOT + ".dto")));
+	static final ArchRule coreKnowsNeitherSpringNorTheServer = noClasses()
+			.that().resideInAPackage(ROOT + ".core..")
+			.should().dependOnClassesThat().resideInAnyPackage("org.springframework..", "jakarta.servlet..",
+					ROOT + ".capability..", ROOT + ".prompt..", ROOT + ".sandbox..", ROOT + ".config..");
+
+	@ArchTest
+	static final ArchRule capabilitiesSeeOnlyTheSpi = noClasses()
+			.that().resideInAnyPackage(ROOT + ".capability..", ROOT + ".sandbox..")
+			.should().dependOnClassesThat().resideInAnyPackage(ROOT + ".core..", ROOT + ".prompt..",
+					ROOT + ".controller..", ROOT + ".security..", ROOT + ".auth..");
 
 	@ArchTest
 	static final ArchRule securityIsIndependentOfCapabilities = noClasses()
 			.that().resideInAnyPackage(ROOT + ".security..", ROOT + ".auth..")
-			.should().dependOnClassesThat().resideInAnyPackage(ROOT + ".service..", ROOT + ".tools..",
+			.should().dependOnClassesThat().resideInAnyPackage(ROOT + ".capability..", ROOT + ".prompt..",
 					ROOT + ".sandbox..", ROOT + ".controller..");
 
-	/**
-	 * Known cycle: the tool fs.list_resources (tools.impl) uses ResourceService (service), and ToolService
-	 * (service) knows the tool interface (tools). It disappears with the SPI in stage 2.
-	 */
 	@ArchTest
-	static final ArchRule noCyclesBetweenPackages = slices().matching(ROOT + ".(*)..")
-			.should().beFreeOfCycles()
-			.ignoreDependency(describe("fs.list_resources tool", (JavaClass c) -> c.getSimpleName().equals("ListResourcesTool")),
-					describe("ResourceService", (JavaClass c) -> c.getSimpleName().equals("ResourceService")));
+	static final ArchRule noCyclesBetweenPackages = slices().matching(ROOT + ".(*)..").should().beFreeOfCycles();
+
+	@ArchTest
+	static final ArchRule noCyclesInCore = slices().matching(ROOT + ".core.(*)..").should().beFreeOfCycles();
 
 	@ArchTest
 	static final ArchRule noStandardStreams = NO_CLASSES_SHOULD_ACCESS_STANDARD_STREAMS;
