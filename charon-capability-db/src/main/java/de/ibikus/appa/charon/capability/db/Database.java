@@ -101,6 +101,10 @@ final class Database implements AutoCloseable {
 		}
 	}
 
+	Catalog catalog() {
+		return read((connection, catalog) -> catalog);
+	}
+
 	private void setLimits(Connection connection) throws SQLException {
 		try (PreparedStatement statement = connection.prepareStatement(LIMITS)) {
 			statement.setString(1, timeout);

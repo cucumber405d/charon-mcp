@@ -87,6 +87,7 @@ mcp:
       - db.list_schemas
       - db.list_tables
       - db.describe_table
+      - db.search_catalog
       - db.query
       - db.explain
       - db.sample_rows
@@ -114,5 +115,7 @@ charon:
       schemas: ${MCP_DB_SCHEMAS:public}
       # YAML files with the meaning of the tables and the marks for personal data
       catalog-directory: ${MCP_DB_CATALOG_DIR:}
+      # Rows of each table shown in the catalog, personal data masked; 0 for none
+      samples: 3
       max-rows: 200
       statement-timeout: 10s

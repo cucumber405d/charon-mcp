@@ -4,12 +4,14 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Duration;
 import java.util.List;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/** Runs the enrichment steps and keeps the result until the structure of the database changes. */
+/** Runs the enrichment steps and keeps the result until the structure of the database changes,
+ * but not longer than an hour, because statistics and samples age. */
 public final class CatalogBuilder {
 
 	private static final Logger log = LoggerFactory.getLogger(CatalogBuilder.class);
@@ -27,7 +29,9 @@ public final class CatalogBuilder {
 			            from pg_description d join t on t.oid = d.objoid) entries
 			""";
 
-	private record Cached(String fingerprint, Catalog catalog) {
+	private static final Duration MAX_AGE = Duration.ofHours(1);
+
+	private record Cached(String fingerprint, Catalog catalog, long createdAt) {
 	}
 
 	private final List<String> schemas;
@@ -44,7 +48,8 @@ public final class CatalogBuilder {
 	public Catalog current(Connection connection) throws SQLException {
 		String fingerprint = fingerprint(connection);
 		Cached last = cached;
-		if (last != null && last.fingerprint().equals(fingerprint)) {
+		if (last != null && last.fingerprint().equals(fingerprint)
+				&& System.nanoTime() - last.createdAt() < MAX_AGE.toNanos()) {
 			return last.catalog();
 		}
 		Catalog catalog = new Catalog(schemas, List.of());
@@ -52,7 +57,7 @@ public final class CatalogBuilder {
 			catalog = step.enrich(catalog, connection);
 		}
 		log.info("The catalog has {} tables", catalog.tables().size());
-		cached = new Cached(fingerprint, catalog);
+		cached = new Cached(fingerprint, catalog, System.nanoTime());
 		return catalog;
 	}
 

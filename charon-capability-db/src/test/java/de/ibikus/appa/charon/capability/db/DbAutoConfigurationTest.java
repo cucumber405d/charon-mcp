@@ -25,7 +25,7 @@ class DbAutoConfigurationTest {
 		runner.withPropertyValues("charon.capabilities.db.enabled=true",
 				"charon.capabilities.db.url=jdbc:postgresql://localhost:1/none").run(context -> {
 					assertThat(context).hasNotFailed();
-					assertThat(context.getBeansOfType(McpTool.class).values()).hasSize(6).allSatisfy(tool -> {
+					assertThat(context.getBeansOfType(McpTool.class).values()).hasSize(7).allSatisfy(tool -> {
 						assertThat(tool.descriptor().risk()).isEqualTo(RiskLevel.READ);
 						assertThat(tool.descriptor().requiredScopes()).containsExactly("db:read");
 					});

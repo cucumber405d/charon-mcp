@@ -9,10 +9,15 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import org.springframework.core.annotation.Order;
 
+import de.ibikus.appa.charon.api.completion.CompletionProvider;
+import de.ibikus.appa.charon.api.prompt.PromptProvider;
+import de.ibikus.appa.charon.api.resource.ResourceProvider;
 import de.ibikus.appa.charon.api.tool.McpTool;
 import de.ibikus.appa.charon.capability.db.catalog.BusinessStep;
 import de.ibikus.appa.charon.capability.db.catalog.CatalogBuilder;
 import de.ibikus.appa.charon.capability.db.catalog.EnrichmentStep;
+import de.ibikus.appa.charon.capability.db.catalog.JoinStep;
+import de.ibikus.appa.charon.capability.db.catalog.StatisticsStep;
 import de.ibikus.appa.charon.capability.db.catalog.StructureStep;
 
 /** Adds the database capability if {@code charon.capabilities.db.enabled=true}. */
@@ -34,6 +39,24 @@ public class DbAutoConfiguration {
 	}
 
 	@Bean
+	@Order(300)
+	EnrichmentStep dbStatisticsStep() {
+		return new StatisticsStep();
+	}
+
+	@Bean
+	@Order(400)
+	EnrichmentStep dbJoinStep() {
+		return new JoinStep();
+	}
+
+	@Bean
+	@Order(500)
+	EnrichmentStep dbSampleStep(DbProperties properties) {
+		return new SampleStep(properties.samples());
+	}
+
+	@Bean
 	Database database(DbProperties properties, ObjectProvider<EnrichmentStep> steps) {
 		return new Database(properties, new CatalogBuilder(properties.schemas(), steps.orderedStream().toList()));
 	}
@@ -51,6 +74,26 @@ public class DbAutoConfiguration {
 	@Bean
 	McpTool<?, ?> dbDescribeTable(Database database) {
 		return new DescribeTableTool(database);
+	}
+
+	@Bean
+	ResourceProvider dbResources(Database database) {
+		return new DbResourceProvider(database);
+	}
+
+	@Bean
+	CompletionProvider dbCompletion(Database database) {
+		return new DbCompletion(database);
+	}
+
+	@Bean
+	PromptProvider dbPrompts(Database database) {
+		return new DbPrompts(database);
+	}
+
+	@Bean
+	McpTool<?, ?> dbSearchCatalog(Database database) {
+		return new SearchCatalogTool(database);
 	}
 
 	@Bean

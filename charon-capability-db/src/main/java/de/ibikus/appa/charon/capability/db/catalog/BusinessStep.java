@@ -14,6 +14,7 @@ import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import de.ibikus.appa.charon.capability.db.catalog.CatalogTable.ForeignKey;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.dataformat.yaml.YAMLMapper;
@@ -32,7 +33,9 @@ public final class BusinessStep implements EnrichmentStep {
 	record SchemaFile(String schema, Map<String, TableEntry> tables) {
 	}
 
-	record TableEntry(String description, List<String> synonyms, String owner, Map<String, ColumnEntry> columns) {
+	/** @param joins references that the database does not know, for example those of a view */
+	record TableEntry(String description, List<String> synonyms, String owner, Map<String, ColumnEntry> columns,
+			List<ForeignKey> joins) {
 	}
 
 	/** @param pii {@code null} leaves the decision to the pattern for column names */
@@ -85,13 +88,14 @@ public final class BusinessStep implements EnrichmentStep {
 	private CatalogTable enrich(CatalogTable table) {
 		TableEntry entry = files.stream().filter(file -> file.schema().equals(table.schema()))
 				.map(file -> file.tables().get(table.name())).filter(found -> found != null).findFirst()
-				.orElse(new TableEntry(null, null, null, null));
+				.orElse(new TableEntry(null, null, null, null, null));
 		Map<String, ColumnEntry> columns = entry.columns() == null ? Map.of() : entry.columns();
 		checkNames(table, columns);
-		return new CatalogTable(table.schema(), table.name(), table.kind(), or(entry.description(), table.description()),
-				list(entry.synonyms()), entry.owner(),
-				table.columns().stream().map(column -> enrich(column, columns.get(column.name()))).toList(),
-				table.primaryKey(), table.foreignKeys(), table.indexes());
+		List<ForeignKey> references = new ArrayList<>(table.foreignKeys());
+		references.addAll(list(entry.joins()));
+		return table.withMeaning(or(entry.description(), table.description()), list(entry.synonyms()), entry.owner())
+				.withColumns(table.columns().stream().map(column -> enrich(column, columns.get(column.name()))).toList())
+				.withForeignKeys(references);
 	}
 
 	/** A renamed column would otherwise silently lose its mask. */
@@ -112,19 +116,18 @@ public final class BusinessStep implements EnrichmentStep {
 	private CatalogColumn enrich(CatalogColumn column, ColumnEntry entry) {
 		boolean piiByName = piiNames.matcher(column.name()).matches();
 		if (entry == null) {
-			return new CatalogColumn(column.name(), column.type(), column.nullable(), column.description(), List.of(),
-					null, List.of(), piiByName);
+			return column.withPii(piiByName);
 		}
 		return new CatalogColumn(column.name(), column.type(), column.nullable(),
 				or(entry.description(), column.description()), list(entry.synonyms()), entry.unit(), list(entry.values()),
-				entry.pii() == null ? piiByName : entry.pii());
+				entry.pii() == null ? piiByName : entry.pii(), column.statistics());
 	}
 
 	private static String or(String first, String second) {
 		return first == null ? second : first;
 	}
 
-	private static List<String> list(List<String> values) {
+	private static <T> List<T> list(List<T> values) {
 		return values == null ? List.of() : values;
 	}
 }

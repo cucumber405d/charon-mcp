@@ -45,5 +45,8 @@ tables:
     description: One row per order with its value; use it for revenue
     synonyms: [revenue, turnover, выручка, Umsatz]
     owner: sales
+    joins: # a view has no foreign keys
+      - {columns: [customer_id], references: workshop.customer, referencedColumns: [id]}
+      - {columns: [order_id], references: workshop.customer_order, referencedColumns: [id]}
     columns:
       total: {description: Value of the order; cancelled orders are included, unit: EUR}

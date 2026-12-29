@@ -114,9 +114,12 @@ MCP_DB_ENABLED=true MCP_DB_PASSWORD=charon-demo MCP_DB_SCHEMAS=workshop MCP_DB_C
   java -jar charon-server/target/charon-server-0.3.0-SNAPSHOT.jar
 ```
 
+Then try the prompt `db.text_to_sql` with a question such as "What was our revenue per city?" in your client.
+
 For a database of your own create a role that can only read (`demo/workshop/migrations/V3__reader.sql` shows how) and
 describe the tables in a file like `demo/workshop/catalog/workshop.yaml`. Mark every column with personal data with
-`pii: true`; without a mark only the name of the column decides. More limits are in `application.yml` under
+`pii: true`; without a mark only the name of the column decides. Run `ANALYZE` once, so that
+the catalog has statistics. More limits are in `application.yml` under
 `charon.capabilities.db`.
 
 Verbose logging of Charon (method, id and session of each request), routing, content negotiation and security:

@@ -19,6 +19,8 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import de.ibikus.appa.charon.capability.db.catalog.BusinessStep;
 import de.ibikus.appa.charon.capability.db.catalog.CatalogBuilder;
+import de.ibikus.appa.charon.capability.db.catalog.JoinStep;
+import de.ibikus.appa.charon.capability.db.catalog.StatisticsStep;
 import de.ibikus.appa.charon.capability.db.catalog.StructureStep;
 
 /**
@@ -82,7 +84,7 @@ final class TestDatabase {
 
 	DbProperties properties(Duration timeout, DataSize maxResult) {
 		return new DbProperties(true, url, "charon_reader", "charon-demo", List.of("workshop"), DEMO.resolve("catalog"),
-				".*mail.*", 200, maxResult, timeout, 2);
+				".*mail.*", 2, 200, maxResult, timeout, 2);
 	}
 
 	Database connect() {
@@ -90,7 +92,9 @@ final class TestDatabase {
 	}
 
 	static Database connect(DbProperties properties) {
-		return new Database(properties, new CatalogBuilder(properties.schemas(), List.of(new StructureStep(),
-				new BusinessStep(properties.catalogDirectory(), Pattern.compile(properties.piiPattern())))));
+		return new Database(properties,
+				new CatalogBuilder(properties.schemas(), List.of(new StructureStep(),
+						new BusinessStep(properties.catalogDirectory(), Pattern.compile(properties.piiPattern())),
+						new StatisticsStep(), new JoinStep(), new SampleStep(properties.samples()))));
 	}
 }

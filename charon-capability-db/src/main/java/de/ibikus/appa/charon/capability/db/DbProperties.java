@@ -18,6 +18,7 @@ import org.springframework.util.unit.DataSize;
  * @param schemas          the released schemas; a name without a schema is looked up in this order
  * @param catalogDirectory YAML files with the meaning of the tables; {@code null} for none
  * @param piiPattern       regular expression for the names of columns that are masked even if no YAML file mentions them
+ * @param samples          rows of each table that the catalog shows, {@code 0} for none; personal data is masked
  * @param maxRows          upper limit for the rows of one result
  * @param maxResultSize    upper limit for the data the database may send for one query
  * @param statementTimeout after this time the database cancels a query
@@ -27,6 +28,6 @@ import org.springframework.util.unit.DataSize;
 public record DbProperties(@DefaultValue("false") boolean enabled, String url, String username, String password,
 		@DefaultValue("public") List<String> schemas, Path catalogDirectory,
 		@DefaultValue("(?i).*(mail|phone|birth|passw|secret|token|iban|passport|(first|last|sur)_?name).*") String piiPattern,
-		@DefaultValue("200") int maxRows, @DefaultValue("2MB") DataSize maxResultSize,
+		@DefaultValue("3") int samples, @DefaultValue("200") int maxRows, @DefaultValue("2MB") DataSize maxResultSize,
 		@DefaultValue("10s") Duration statementTimeout, @DefaultValue("4") int poolSize) {
 }
