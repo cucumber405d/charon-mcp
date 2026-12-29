@@ -20,6 +20,7 @@ MCP client ──HTTP──▶ Security filter chains ──▶ McpHttpControlle
 | `charon-mcp-spring-boot-autoconfigure` | Collects the SPI beans, builds the engine, publishes `/mcp`; works without the security module | core, transport; security optional |
 | `charon-mcp-spring-boot-starter` | One dependency for all of the above; no code | |
 | `charon-capability-fs` | Files: tools, resources, search, change notifications; its own auto-configuration | api, Spring Boot auto-configuration |
+| `charon-capability-db` | Read-only access to PostgreSQL: query guard, masking of personal data, catalog; its own auto-configuration | api, JSqlParser, HikariCP |
 | `charon-server` | The runnable server: YAML prompts, `ping`, actuator | starter, capabilities |
 | `charon-e2e` | Tests that start the packaged server and use official MCP clients | the jar of the server |
 
@@ -152,6 +153,31 @@ Clients see only the directories under `charon.capabilities.fs.roots`. A path st
 A link swapped between the check and the file operation is not covered (TOCTOU): a root must not be writable by other
 users.
 
+## Database
+
+Clients see only the schemas in `charon.capabilities.db.schemas`, and of these only what the role of the server may read.
+Three lines of defence stand between a statement of a client and the data. Masking depends on the first; writing is stopped
+by each of them:
+
+1. **`SqlGuard`** parses the statement (JSqlParser) and refuses everything that is not one `SELECT` made of known elements,
+   allowed functions and tables of the catalog. The database gets the statement as rewritten by the parser, never the
+   text of the client. Comments, `E''` and `$$` strings are refused, because PostgreSQL and the parser could disagree on
+   where they end.
+2. **`Database`** runs it in a read-only transaction with an empty search path, `statement_timeout`, and limits for rows and
+   size of the result. The client can cancel a running query.
+3. **The role** should have only `SELECT`. The server warns in the log if it can do more.
+
+**Personal data.** The guard replaces a table that has personal data by a subquery that delivers `***` (text) or `NULL`
+(other types) for these columns. No part of the statement sees the real values, so they cannot leave through an
+expression, an alias or a whole row, and cannot be guessed by comparing. The price: nobody can filter or join by them.
+Which columns are personal data is decided by the YAML catalog, otherwise by the name of the column
+(`pii-pattern`). A column of a view or of type JSON with a harmless name must be marked in the catalog.
+
+**Catalog.** `EnrichmentStep` beans add knowledge one after the other: structure from the database, meaning from YAML. A new
+source is a new bean. The result is kept until the structure of the database changes. If a file declares personal data
+in a column that does not exist, all `db.*` tools refuse to work until it is corrected: a renamed column would
+otherwise lose its mask.
+
 ## Security filter chains
 
 The order of the chains matters: Spring Security uses the first chain whose matcher fits the request.
@@ -171,6 +197,7 @@ The last chain has no matcher and therefore must come last; a regression test (`
 |---|---|
 | `mcp` | The connection; tools without a scope of their own, such as `ping` |
 | `files:read` | `fs.list`, `fs.stat`, `fs.read`, `fs.search`, `charon-fs://…` including subscriptions, file contents in prompts, path completion |
+| `db:read` | All `db.*` tools |
 | `files:write` | `fs.create`, `fs.write`, `fs.move`, `fs.delete` |
 
 - Mode `none` has no scopes: every caller may do everything. API keys have all scopes, or those in
@@ -191,7 +218,8 @@ first start and readable only by its owner. Several instances may share it. To r
 | Unit | `*Test` next to the code | Engine (dispatcher, handlers, registries, schemas, pagination), files (incl. symbolic links, watcher), prompts |
 | Protocol (MockMvc) | `controller/*Test` | JSON-RPC errors, `isError`, schema validation of arguments, no data in logs |
 | MCP contract | `McpProtocolSchemaTest` | Every response against the official MCP JSON Schema 2025-11-25 (`src/test/resources/mcp-schema`) |
-| BDD | `src/test/resources/features`, `*CucumberTest` | Protocol over HTTP against the running server (`features/protocol`, every message validated against the MCP schema), files (`charon-capability-fs`, `features/fs`), tool registry |
+| BDD | `src/test/resources/features`, `*CucumberTest` | Protocol over HTTP against the running server (`features/protocol`, every message validated against the MCP schema), files (`features/fs`), database (`features/db`), tool registry |
+| Database | `charon-capability-db` | Attacks on the query guard, masking and limits against a real PostgreSQL (Testcontainers) |
 | Security | `McpApiKeyAuthTest`, `McpOAuthModeTest`, `charon-mcp-security` | Keys, tokens (issuer, audience), scopes on every way to a file, signing key file |
 | Starter | `CharonMcpAutoConfigurationTest` | A foreign application with one tool bean, all modes, without the security module |
 | E2E | `charon-e2e`, `*IT` | The packaged jar as its own process: MCP Java SDK, MCP Inspector CLI, OAuth login with PKCE and consent, restart |
@@ -209,6 +237,8 @@ first start and readable only by its owner. Several instances may share it. To r
 - The file watcher sees only what the operating system reports; network drives often report nothing.
 - Sessions are not shared between instances of the server.
 - `resources/list` shows at most 1000 files; `fs.list` and `fs.search` find the others.
+- One database per server; foreign tables and functions of extensions follow the same rules as everything else: not on the
+  list, not allowed.
 - Risk levels are declared per tool but do not trigger an approval step yet.
 
 ## Target picture

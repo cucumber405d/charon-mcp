@@ -1,0 +1,22 @@
+# PostgreSQL with the demo database "workshop": docker compose -f demo/workshop/compose.yaml up -d
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: workshop
+      POSTGRES_USER: workshop
+      POSTGRES_PASSWORD: workshop
+    ports:
+      - "127.0.0.1:5433:5432"
+    healthcheck:
+      test: pg_isready -U workshop -d workshop
+      interval: 2s
+      retries: 30
+  migrate:
+    image: flyway/flyway:12-alpine
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./migrations:/flyway/sql:ro
+    command: -url=jdbc:postgresql://postgres:5432/workshop -user=workshop -password=workshop migrate

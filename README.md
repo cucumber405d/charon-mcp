@@ -24,6 +24,9 @@ platform.
   `fs.create`, `fs.write`, `fs.move`, `fs.delete`; several released directories, read-only or writable; protection
   against path traversal and symbolic links pointing outside, allow-list of file extensions, size limit
 - Files as resources `charon-fs://…`, text or binary; clients can subscribe and are told about changes
+- Read-only access to PostgreSQL (`charon-capability-db`, off by default): `db.list_schemas`, `db.list_tables`,
+  `db.describe_table`, `db.query`, `db.explain`, `db.sample_rows`; queries are parsed and checked against allow-lists,
+  personal data is masked before the query sees it, a YAML catalog explains what the tables mean
 - Tool failures come back as results with `isError: true` and a message the model can act on; server paths and
   file contents never reach the client or the log
 - Every tool publishes JSON Schemas for input and output in `tools/list`, generated from its Java records; arguments
@@ -46,7 +49,7 @@ platform.
 ## Roadmap
 
 - Use the risk levels: human-in-the-loop approval for writing and destructive tools
-- PostgreSQL connector: tables as resources, read-only queries with limits
+- Database: tables as resources, search in the catalog, statistics and join hints, a prompt for text-to-SQL
 - Mail connector (IMAP/SMTP): search and summarise mail, drafts, sending only after confirmation
 - Telegram connector: messages, notifications, human-in-the-loop approval from the phone
 - Persistent audit log, container image, deployment to Kubernetes

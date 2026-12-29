@@ -30,6 +30,10 @@
 			<groupId>de.ibikus.appa.charon</groupId>
 			<artifactId>charon-capability-fs</artifactId>
 		</dependency>
+		<dependency>
+			<groupId>de.ibikus.appa.charon</groupId>
+			<artifactId>charon-capability-db</artifactId>
+		</dependency>
 
 		<!-- Prompts from YAML files -->
 		<dependency>

@@ -42,6 +42,7 @@
 		<module>charon-mcp-spring-boot-autoconfigure</module>
 		<module>charon-mcp-spring-boot-starter</module>
 		<module>charon-capability-fs</module>
+		<module>charon-capability-db</module>
 		<module>charon-server</module>
 		<module>charon-e2e</module>
 	</modules>
@@ -54,6 +55,7 @@
 		<archunit.version>1.5.1</archunit.version>
 		<jsonschema-generator.version>5.0.0</jsonschema-generator.version>
 		<mcp-java-sdk.version>2.2.1</mcp-java-sdk.version>
+		<jsqlparser.version>5.4</jsqlparser.version>
 		<jacoco.version>0.8.16</jacoco.version>
 	</properties>
 
@@ -85,6 +87,16 @@
 				<groupId>de.ibikus.appa.charon</groupId>
 				<artifactId>charon-capability-fs</artifactId>
 				<version>${project.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>de.ibikus.appa.charon</groupId>
+				<artifactId>charon-capability-db</artifactId>
+				<version>${project.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>com.github.jsqlparser</groupId>
+				<artifactId>jsqlparser</artifactId>
+				<version>${jsqlparser.version}</version>
 			</dependency>
 			<dependency>
 				<groupId>de.ibikus.appa.charon</groupId>

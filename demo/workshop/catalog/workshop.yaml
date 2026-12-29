@@ -1,0 +1,49 @@
+# What the tables mean. The structure comes from the database; here is what it cannot say.
+schema: workshop
+tables:
+  customer:
+    description: People who have ordered at least once
+    synonyms: [client, buyer, клиент, Kunde]
+    owner: sales
+    columns:
+      full_name: {description: First and last name, pii: true}
+      email: {pii: true}
+      phone: {pii: true}
+      birth_date: {pii: true}
+      city: {description: City of the delivery address}
+      created_at: {description: Time of the first contact}
+  product:
+    description: Things the workshop makes
+    synonyms: [item, article, изделие, Artikel]
+    owner: production
+    columns:
+      name: {description: Name in the shop}
+      category: {values: [furniture, lighting, decor]}
+      list_price: {description: Current price before discounts, unit: EUR}
+  stock:
+    description: Finished pieces in the warehouse
+    synonyms: [warehouse, inventory, склад, Lager]
+    owner: production
+    columns:
+      quantity: {description: Pieces ready to ship, unit: pieces}
+      reorder_at: {description: Make new ones when the quantity falls to this number, unit: pieces}
+  customer_order:
+    description: Orders of customers; the products are in order_item
+    synonyms: [order, purchase, заказ, Bestellung]
+    owner: sales
+    columns:
+      status: {description: Where the order stands, values: [new, in_progress, delivered, cancelled]}
+      due_date: {description: Promised day of delivery}
+  order_item:
+    description: Products and quantities of an order
+    synonyms: [order line, position, позиция]
+    owner: sales
+    columns:
+      quantity: {unit: pieces}
+      unit_price: {description: Price per piece agreed for this order, unit: EUR}
+  order_total:
+    description: One row per order with its value; use it for revenue
+    synonyms: [revenue, turnover, выручка, Umsatz]
+    owner: sales
+    columns:
+      total: {description: Value of the order; cancelled orders are included, unit: EUR}
