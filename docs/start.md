@@ -16,7 +16,7 @@ Commands to build, run and try Charon.
 ./mvnw clean verify
 ```
 
-The jar is `charon-server/target/charon-server-0.3.0-SNAPSHOT.jar`.
+The jar is `charon-server/target/charon-server-1.1.0-SNAPSHOT.jar`.
 
 The module `charon-e2e` starts the jar and tests it with the MCP Java SDK and the MCP Inspector; the Inspector test needs
 Node.js and is skipped without it. For a faster build without these tests: `./mvnw verify -pl '!charon-e2e'`.
@@ -37,7 +37,7 @@ Start from the project root, so that the default paths resolve:
 
 ```bash
 mkdir -p data/sandbox
-java -jar charon-server/target/charon-server-0.3.0-SNAPSHOT.jar
+java -jar charon-server/target/charon-server-1.1.0-SNAPSHOT.jar
 # or, without building a jar:
 ./mvnw -pl charon-server spring-boot:run   # runs with the repository root as working directory
 ```
@@ -61,7 +61,7 @@ use:
 
 ```bash
 docker run -p 127.0.0.1:8080:8080 -v charon-data:/charon/data \
-  -e MCP_AUTH_MODE=api-key -e MCP_API_KEY=my-secret ghcr.io/cucumber405d/charon-mcp:0.3.0-SNAPSHOT
+  -e MCP_AUTH_MODE=api-key -e MCP_API_KEY=my-secret ghcr.io/cucumber405d/charon-mcp:1.0.0
 ```
 
 - The server runs as user 10001, not as root. A directory of the host mounted at `/charon/data` must be writable for that user.
@@ -105,7 +105,7 @@ Example on Windows (Git Bash):
 ```bash
 export MCP_SANDBOX_ROOT=D:/appa/mcp-sandbox
 export MCP_PROMPTS_DIR=D:/appa/mcp/prompts
-java -jar charon-server/target/charon-server-0.3.0-SNAPSHOT.jar
+java -jar charon-server/target/charon-server-1.1.0-SNAPSHOT.jar
 ```
 
 Sessions end after 30 minutes without use (`mcp.http.session-timeout`); the client then gets `404` and initializes again.
@@ -144,7 +144,7 @@ A demo database, the "workshop" with customers, orders, products and stock, is i
 docker compose -f demo/workshop/compose.yaml up -d
 
 MCP_DB_ENABLED=true MCP_DB_PASSWORD=charon-demo MCP_DB_SCHEMAS=workshop MCP_DB_CATALOG_DIR=demo/workshop/catalog \
-  java -jar charon-server/target/charon-server-0.3.0-SNAPSHOT.jar
+  java -jar charon-server/target/charon-server-1.1.0-SNAPSHOT.jar
 ```
 
 Then try the prompt `db.text_to_sql` with a question such as "What was our revenue per city?" in your client.
@@ -166,7 +166,7 @@ A mailbox over IMAP, off by default:
 
 ```bash
 MCP_MAIL_ENABLED=true MCP_MAIL_IMAP_HOST=imap.example.com MCP_MAIL_USER=me@example.com MCP_MAIL_PASSWORD=my-app-password \
-  MCP_MAIL_FOLDERS=INBOX,Sent java -jar charon-server/target/charon-server-0.3.0-SNAPSHOT.jar
+  MCP_MAIL_FOLDERS=INBOX,Sent java -jar charon-server/target/charon-server-1.1.0-SNAPSHOT.jar
 ```
 
 Clients see only the folders in `MCP_MAIL_FOLDERS`. Use an app password if your provider offers one; a login with OAuth is not
@@ -183,7 +183,7 @@ The sender is `MCP_MAIL_FROM`, by default the user name. Every call of `mail.sen
 Verbose logging of Charon (method, id and session of each request), routing, content negotiation and security:
 
 ```bash
-java -jar charon-server/target/charon-server-0.3.0-SNAPSHOT.jar --spring.profiles.active=debug
+java -jar charon-server/target/charon-server-1.1.0-SNAPSHOT.jar --spring.profiles.active=debug
 ```
 
 ## Try it with curl
@@ -212,7 +212,7 @@ curl -s -X POST http://localhost:8080/mcp \
 Or in the browser: start the server with
 
 ```bash
-MCP_API_DOCS_ENABLED=true MCP_ALLOWED_ORIGINS=http://localhost:8080 java -jar charon-server/target/charon-server-0.3.0-SNAPSHOT.jar
+MCP_API_DOCS_ENABLED=true MCP_ALLOWED_ORIGINS=http://localhost:8080 java -jar charon-server/target/charon-server-1.1.0-SNAPSHOT.jar
 ```
 
 and open `http://localhost:8080/swagger-ui.html`. Choose an example and enter the headers it names. The page and `/openapi.json`
@@ -227,7 +227,7 @@ More calls: [`examples/json-rpc.md`](examples/json-rpc.md).
 **`api-key`**: every request to `/mcp` needs the key as a Bearer token.
 
 ```bash
-MCP_AUTH_MODE=api-key MCP_API_KEY=my-secret java -jar charon-server/target/charon-server-0.3.0-SNAPSHOT.jar
+MCP_AUTH_MODE=api-key MCP_API_KEY=my-secret java -jar charon-server/target/charon-server-1.1.0-SNAPSHOT.jar
 
 curl -s -X POST http://localhost:8080/mcp \
   -H "Authorization: Bearer my-secret" \
@@ -250,7 +250,7 @@ login a consent page asks which of the requested scopes the client gets. A call 
 with `403`.
 
 ```bash
-MCP_AUTH_MODE=oauth MCP_USER_PASSWORD=my-password java -jar charon-server/target/charon-server-0.3.0-SNAPSHOT.jar
+MCP_AUTH_MODE=oauth MCP_USER_PASSWORD=my-password java -jar charon-server/target/charon-server-1.1.0-SNAPSHOT.jar
 ```
 
 Other clients: enter their redirect URIs for the registered client, or allow clients that identify themselves with

@@ -12,8 +12,8 @@
    - a GitHub release with the jar and `openapi.yaml`.
 4. The image is public at once. Check it without a login: `docker logout ghcr.io`, then
    `docker pull ghcr.io/cucumber405d/charon-mcp:1.0.0`.
-5. Raise the version of the sources: `./mvnw versions:set -DnewVersion=1.1.0-SNAPSHOT -DgenerateBackupPoms=false`, and the default of
-   `CHARON_VERSION` in `compose.yaml`.
+5. Raise the version of the sources: `./mvnw versions:set -DnewVersion=1.1.0-SNAPSHOT -DgenerateBackupPoms=false`, the default of
+   `CHARON_VERSION` in `compose.yaml`, and the versions in `README.md` and `docs/start.md`.
 
 A tag such as `v1.0.0-rc.1` gives a pre-release; use one to try the workflow. A published image can be used at once:
 `CHARON_VERSION=1.0.0 docker compose up -d --wait`.
