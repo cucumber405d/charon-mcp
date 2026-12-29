@@ -62,12 +62,13 @@ final class OAuthLogin {
 				form(Map.of("username", user, "password", password, "_csrf", hiddenField(loginPage, "_csrf"))));
 		assertThat(location(loggedIn)).startsWith(authorize);
 
-		String consentPage = get(location(loggedIn)).body();
+		String consentPage = get(location(get(location(loggedIn)))).body();
 		List<String> consent = new ArrayList<>(
 				List.of(form(Map.of("client_id", CLIENT, "state", hiddenField(consentPage, "state")))));
 		approved.forEach(scope -> consent.add(form(Map.of("scope", scope))));
 		String callback = location(post(authorize, String.join("&", consent)));
-		assertThat(callback).startsWith(REDIRECT).contains("state=client-state");
+		assertThat(callback).startsWith(REDIRECT).contains("state=client-state",
+				"iss=" + URLEncoder.encode(issuer, StandardCharsets.UTF_8));
 		Matcher code = Pattern.compile("[?&]code=([^&]+)").matcher(callback);
 		assertThat(code.find()).as(callback).isTrue();
 

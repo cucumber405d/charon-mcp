@@ -265,7 +265,7 @@ The order of the chains matters: Spring Security uses the first chain whose matc
 | Order | Chain | Matches | Rule |
 |---|---|---|---|
 | 1 | Authorization server (only mode `oauth`) | OAuth endpoints (`/oauth2/*`, OIDC) | Spring Authorization Server defaults, redirect to `/login` |
-| 2 | Login (only mode `oauth`) | `/login`, `/logout`, `/.well-known/oauth-protected-resource` | login form, metadata |
+| 2 | Login (only mode `oauth`) | `/login`, `/logout`, `/oauth2/consent`, `/.well-known/oauth-protected-resource` | login form, consent page, metadata |
 | 10 | MCP | `/mcp/**` | mode `none`: permit all; `api-key`: `ApiKeyAuthenticationFilter`; `oauth`: Bearer JWT; no HTTP session |
 | 100 | Application (`charon-server`) | everything else | permit all: `/livez`, `/readyz`, error pages; `/actuator` on its own port, bound to `127.0.0.1` |
 
@@ -292,6 +292,22 @@ An access token is accepted only with the issuer `mcp.http.public-url` and the a
 or a token for another service is refused. The signing key is an RSA key in `mcp.auth.oauth.key-file`, created at the
 first start and readable only by its owner. Several instances may share it. To replace it, delete the file and restart.
 
+### Clients without registration
+
+With hosts in `mcp.auth.oauth.trusted-client-hosts` a client can use the https URL of a Client ID Metadata Document as its
+id. `DocumentClients` fetches the document, `ClientDocument` checks it.
+
+- **Fetching.** Anybody who opens the login can name a URL, hence: only trusted hosts, only public addresses (RFC 6890), no
+  redirects, at most 5 KB and 5 seconds, four documents at the same time. A valid document is kept as long as
+  `Cache-Control` says, between a minute and a day; if it is not available later, the last one stays in use.
+- **Document.** `client_id` must be the URL itself. Only public clients with PKCE; redirect URIs with `https`, or `http` to the
+  own computer. For these the port is open, as command line clients take any free one.
+- **Consent.** `ConsentPage` shows the host of the client, its self-chosen name and the host of the redirect URI, with a warning
+  if that is the own computer. The consent is not remembered for these clients: another local program could use the same id.
+
+Every authorization response, errors included, has the parameter `iss` (RFC 9207), so that a client with several
+authorization servers cannot be tricked into sending a code to the wrong one. The metadata announces both abilities.
+
 ## Tests and rules
 
 | Kind | Where | What it checks |
@@ -301,7 +317,7 @@ first start and readable only by its owner. Several instances may share it. To r
 | MCP contract | `McpProtocolSchemaTest` | Every response against the official MCP JSON Schema 2025-11-25; the BDD client does the same for 2026-07-28 (`src/test/resources/mcp-schema`) |
 | BDD | `src/test/resources/features`, `*CucumberTest` | Protocol over HTTP against the running server (`features/protocol`, every message validated against the MCP schema), files (`features/fs`), database (`features/db`), tool registry |
 | Database | `charon-capability-db` | Attacks on the query guard, masking and limits against a real PostgreSQL (Testcontainers) |
-| Security | `McpApiKeyAuthTest`, `McpOAuthModeTest`, `charon-mcp-security` | Keys, tokens (issuer, audience), scopes on every way to a file, signing key file |
+| Security | `McpApiKeyAuthTest`, `McpOAuthModeTest`, `charon-mcp-security` | Keys, tokens (issuer, audience), scopes on every way to a file, signing key file, login with a metadata document, addresses that must not be fetched |
 | Starter | `CharonMcpAutoConfigurationTest` | A foreign application with one tool bean, all modes, without the security module |
 | E2E | `charon-e2e`, `*IT` | The packaged jar as its own process: MCP Java SDK for both eras, MCP Inspector CLI, OAuth login with PKCE and consent, restart, a question to the demo database |
 | Architecture | `ArchitectureTest` | api is plain Java, core knows neither Spring nor the server, capabilities see only the SPI, no package cycles, no standard streams, no field injection, no generic exceptions |
@@ -310,7 +326,8 @@ first start and readable only by its owner. Several instances may share it. To r
 ## Known limits
 
 - Logins, consents and refresh tokens are in memory; after a restart an access token stays valid until it expires, then the
-  user logs in again. There is one registered client and no dynamic client registration.
+  user logs in again. There is one registered client; others need a metadata document. Dynamic client registration
+  (deprecated in MCP 2026-07-28) and clients that authenticate with a key (`private_key_jwt`) are not supported.
 - All API keys share one identity (`api-key`) and one set of scopes.
 - The parameter `resource` (RFC 8707) is accepted but not evaluated: every access token is for `/mcp`.
 - Streams cannot be resumed with `Last-Event-ID`. The only request of the server to the client is the question for approval.

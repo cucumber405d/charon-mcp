@@ -1,8 +1,12 @@
 package de.ibikus.appa.charon.security;
 
+import java.time.InstantSource;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -26,6 +30,9 @@ import org.springframework.security.oauth2.jwt.JwtAudienceValidator;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
+import org.springframework.security.oauth2.server.authorization.InMemoryOAuth2AuthorizationService;
+import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationConsentService;
+import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationService;
 import org.springframework.security.oauth2.server.authorization.OAuth2TokenType;
 import org.springframework.security.oauth2.server.authorization.client.InMemoryRegisteredClientRepository;
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClient;
@@ -56,11 +63,21 @@ public class AuthorizationServerConfiguration {
 
 	@Bean
 	@Order(1)
-	SecurityFilterChain authorizationServerSecurityFilterChain(HttpSecurity http, HttpTransportProperties transport)
-			throws Exception {
+	SecurityFilterChain authorizationServerSecurityFilterChain(HttpSecurity http, HttpTransportProperties transport,
+			McpAuthProperties auth) throws Exception {
+		AuthorizationResponses responses = new AuthorizationResponses(transport.baseUrl());
+		Map<String, Object> abilities = Map.of("authorization_response_iss_parameter_supported", true,
+				"client_id_metadata_document_supported", !auth.oauth().trustedClientHosts().isEmpty());
 		OAuth2AuthorizationServerConfigurer server = new OAuth2AuthorizationServerConfigurer();
 		return http.securityMatcher(server.getEndpointsMatcher())
-				.with(server, configurer -> configurer.oidc(Customizer.withDefaults()))
+				.with(server, configurer -> configurer
+						.authorizationEndpoint(endpoint -> endpoint.authorizationResponseHandler(responses)
+								.errorResponseHandler(responses).consentPage(ConsentPage.PATH)
+								.authorizationCodeRequestAuthenticationValidator(new RedirectUris()))
+						.authorizationServerMetadataEndpoint(endpoint -> endpoint.authorizationServerMetadataCustomizer(
+								metadata -> metadata.claims(claims -> claims.putAll(abilities))))
+						.oidc(oidc -> oidc.providerConfigurationEndpoint(endpoint -> endpoint.providerConfigurationCustomizer(
+								metadata -> metadata.claims(claims -> claims.putAll(abilities))))))
 				.authorizeHttpRequests(requests -> requests.anyRequest().authenticated())
 				.cors(cors -> cors.configurationSource(McpSecurityConfiguration.cors(transport)))
 				.csrf(AbstractHttpConfigurer::disable)
@@ -76,16 +93,18 @@ public class AuthorizationServerConfiguration {
 	SecurityFilterChain loginSecurityFilterChain(HttpSecurity http, HttpTransportProperties transport)
 			throws Exception {
 		return http
-				.securityMatcher("/login", "/logout", "/default-ui.css", ProtectedResourceMetadata.PATH,
+				.securityMatcher("/login", "/logout", "/default-ui.css", ConsentPage.PATH, ProtectedResourceMetadata.PATH,
 						ProtectedResourceMetadata.PATH + "/**")
-				.authorizeHttpRequests(requests -> requests.anyRequest().permitAll())
+				.authorizeHttpRequests(requests -> requests.requestMatchers(ConsentPage.PATH).authenticated()
+						.anyRequest().permitAll())
 				.cors(cors -> cors.configurationSource(McpSecurityConfiguration.cors(transport)))
 				.formLogin(Customizer.withDefaults()).build();
 	}
 
 	@Bean
 	@ConditionalOnMissingBean
-	RegisteredClientRepository registeredClientRepository(McpAuthProperties auth, McpScopes scopes) {
+	RegisteredClientRepository registeredClientRepository(McpAuthProperties auth, McpScopes scopes,
+			ObjectProvider<DocumentClients.Source> documents) {
 		RegisteredClient client = RegisteredClient.withId(UUID.randomUUID().toString())
 				.clientId(auth.oauth().clientId()).clientAuthenticationMethod(ClientAuthenticationMethod.NONE)
 				.authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
@@ -95,7 +114,27 @@ public class AuthorizationServerConfiguration {
 				// The user decides which scopes the client gets
 				.clientSettings(ClientSettings.builder().requireProofKey(true).requireAuthorizationConsent(true).build())
 				.build();
-		return new InMemoryRegisteredClientRepository(client);
+		return new DocumentClients(new InMemoryRegisteredClientRepository(client), auth.oauth().trustedClientHosts(),
+				Set.copyOf(scopes.all()), documents.getIfAvailable(() -> new DocumentFetcher(PublicAddresses::contains)::fetch),
+				InstantSource.system());
+	}
+
+	@Bean
+	@ConditionalOnMissingBean
+	OAuth2AuthorizationService authorizationService() {
+		return new InMemoryOAuth2AuthorizationService();
+	}
+
+	@Bean
+	@ConditionalOnMissingBean
+	OAuth2AuthorizationConsentService authorizationConsentService() {
+		return new RememberedConsents();
+	}
+
+	@Bean
+	ConsentPage consentPage(OAuth2AuthorizationService authorizations, OAuth2AuthorizationConsentService consents,
+			RegisteredClientRepository clients) {
+		return new ConsentPage(authorizations, consents, clients);
 	}
 
 	@Bean

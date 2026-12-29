@@ -65,6 +65,8 @@ mcp:
     oauth:
       # created at the first start in mode oauth; whoever can read it can issue tokens
       key-file: ${MCP_JWT_KEY_FILE:./data/keys/jwt-signing.json}
+      # Clients of these hosts need no registration: their id is an https URL with their metadata; * = all hosts
+      trusted-client-hosts: ${MCP_TRUSTED_CLIENT_HOSTS:}
   security:
     users:
      # Login for the OAuth flow (only used with mcp.auth.mode=oauth).

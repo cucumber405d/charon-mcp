@@ -32,10 +32,13 @@ public record McpAuthProperties(@DefaultValue("none") Mode mode, @DefaultValue("
 	 * @param keyFile      the key that signs the tokens; created if it does not exist
 	 * @param clientId     the registered public client
 	 * @param redirectUris where the client may receive the authorization code; the default is the MCP Inspector
+	 * @param trustedClientHosts hosts whose clients may use a metadata document as client id; {@code *} stands for all, empty
+	 *                           for none
 	 */
 	public record OAuth(@DefaultValue("./data/keys/jwt-signing.json") Path keyFile,
 			@DefaultValue("mcp-inspector") String clientId, @DefaultValue({ "http://localhost:6274/oauth/callback",
-					"http://localhost:6274/oauth/callback/debug" }) Set<String> redirectUris) {
+					"http://localhost:6274/oauth/callback/debug" }) Set<String> redirectUris,
+			@DefaultValue Set<String> trustedClientHosts) {
 	}
 
 	List<String> resolvedKeys() {
