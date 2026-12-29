@@ -41,8 +41,8 @@ class JavaSdkIT {
 	static void start() throws Exception {
 		Files.createDirectories(directory.resolve("docs/prompts"));
 		Files.writeString(directory.resolve("docs/prompts/show.yaml"), PROMPT.formatted("show"));
-		server = CharonProcess.start(directory, "--mcp.sandbox.prompts.reload=true",
-				"--mcp.sandbox.prompts.reload-interval-seconds=1");
+		server = CharonProcess.start(directory, "--mcp.prompts.reload=true",
+				"--mcp.prompts.reload-interval-seconds=1");
 		Files.writeString(directory.resolve("data/sandbox/hello.txt"), "hello e2e");
 	}
 
@@ -58,14 +58,14 @@ class JavaSdkIT {
 			assertThat(info.protocolVersion()).isEqualTo("2025-11-25");
 			assertThat(info.serverInfo().name()).isEqualTo("charon");
 
-			assertThat(client.listTools().tools()).extracting(McpSchema.Tool::name).contains("ping", "fs.read_file",
-					"fs.delete_file");
+			assertThat(client.listTools().tools()).extracting(McpSchema.Tool::name).contains("ping", "fs.read",
+					"fs.delete");
 
-			McpSchema.CallToolResult read = McpClients.call(client, "fs.read_file", Map.of("path", "hello.txt"));
+			McpSchema.CallToolResult read = McpClients.call(client, "fs.read", Map.of("path", "sandbox/hello.txt"));
 			assertThat(read.isError()).isFalse();
 			assertThat(McpClients.text(read)).contains("hello e2e");
 
-			McpSchema.CallToolResult outside = McpClients.call(client, "fs.read_file", Map.of("path", "../../x.txt"));
+			McpSchema.CallToolResult outside = McpClients.call(client, "fs.read", Map.of("path", "sandbox/../../x.txt"));
 			assertThat(outside.isError()).isTrue();
 			assertThat(McpClients.text(outside)).doesNotContain(directory.toString());
 
@@ -84,13 +84,31 @@ class JavaSdkIT {
 					.isInstanceOfSatisfying(McpSchema.TextResourceContents.class,
 							text -> assertThat(text.text()).isEqualTo("hello e2e"));
 
-			var prompt = client.getPrompt(new McpSchema.GetPromptRequest("show", Map.of("path", "hello.txt")));
+			var prompt = client.getPrompt(new McpSchema.GetPromptRequest("show", Map.of("path", "sandbox/hello.txt")));
 			assertThat(((McpSchema.TextContent) prompt.messages().getFirst().content()).text())
 					.isEqualTo("Content: hello e2e");
 
 			var completion = client.completeCompletion(new McpSchema.CompleteRequest(
-					new McpSchema.PromptReference("show"), new McpSchema.CompleteRequest.CompleteArgument("path", "he")));
-			assertThat(completion.completion().values()).containsExactly("hello.txt");
+					new McpSchema.PromptReference("show"), new McpSchema.CompleteRequest.CompleteArgument("path", "sandbox/he")));
+			assertThat(completion.completion().values()).containsExactly("sandbox/hello.txt");
+		}
+	}
+
+	@Test
+	void aSubscribedFileIsReportedWhenItChanges() throws Exception {
+		CountDownLatch updated = new CountDownLatch(1);
+		Path file = Files.writeString(directory.resolve("data/sandbox/watched.txt"), "old");
+		try (McpSyncClient client = McpClients.sdk(server, null).resourcesUpdateConsumer(contents -> {
+			if (contents.stream().anyMatch(content -> content instanceof McpSchema.TextResourceContents text
+					&& text.text().equals("new"))) {
+				updated.countDown();
+			}
+		}).build()) {
+			client.initialize();
+			client.subscribeResource(new McpSchema.SubscribeRequest("charon-fs://sandbox/watched.txt"));
+			Files.writeString(file, "new");
+
+			assertThat(updated.await(20, TimeUnit.SECONDS)).isTrue();
 		}
 	}
 
@@ -110,15 +128,26 @@ class JavaSdkIT {
 	}
 
 	@Test
+	void theActuatorIsNotOnThePublicPort() throws Exception {
+		for (String endpoint : new String[] { "", "/health", "/prometheus", "/loggers", "/mappings" }) {
+			assertThat(server.get(server.url + "/actuator" + endpoint).statusCode()).as(endpoint).isEqualTo(404);
+		}
+		assertThat(server.get(server.url + "/livez").body()).isEqualTo("{\"status\":\"UP\"}");
+
+		assertThat(server.get(server.managementUrl + "/actuator/health").statusCode()).isEqualTo(200);
+		assertThat(server.get(server.managementUrl + "/actuator/loggers").statusCode()).isEqualTo(404);
+	}
+
+	@Test
 	void everyCallIsAuditedAndMeasuredWithoutItsArguments() throws Exception {
 		try (McpSyncClient client = McpClients.sdk(server, null).build()) {
 			client.initialize();
-			McpClients.call(client, "fs.create_file", Map.of("path", "audit.txt", "content", "private-content"));
+			McpClients.call(client, "fs.create", Map.of("path", "sandbox/audit.txt", "content", "private-content"));
 		}
 
-		assertThat(server.output()).contains("tool=fs.create_file risk=WRITE caller=- outcome=ok")
+		assertThat(server.output()).contains("tool=fs.create risk=WRITE caller=- outcome=ok")
 				.doesNotContain("private-content");
-		assertThat(server.get("/actuator/prometheus").body())
-				.containsPattern("mcp_tool_call_seconds_count\\{[^}]*outcome=\"ok\"[^}]*tool=\"fs.create_file\"");
+		assertThat(server.get(server.managementUrl + "/actuator/prometheus").body())
+				.containsPattern("mcp_tool_call_seconds_count\\{[^}]*outcome=\"ok\"[^}]*tool=\"fs.create\"");
 	}
 }

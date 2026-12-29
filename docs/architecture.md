@@ -19,11 +19,12 @@ MCP client ──HTTP──▶ Security filter chains ──▶ McpHttpControlle
 | `charon-mcp-security` | Modes `none`, `api-key`, `oauth`; the built-in authorization server, the signing key, the scopes of the caller | transport, Spring Security |
 | `charon-mcp-spring-boot-autoconfigure` | Collects the SPI beans, builds the engine, publishes `/mcp`; works without the security module | core, transport; security optional |
 | `charon-mcp-spring-boot-starter` | One dependency for all of the above; no code | |
-| `charon-server` | The runnable server: file capability, YAML prompts, actuator | starter |
+| `charon-capability-fs` | Files: tools, resources, search, change notifications; its own auto-configuration | api, Spring Boot auto-configuration |
+| `charon-server` | The runnable server: YAML prompts, `ping`, actuator | starter, capabilities |
 | `charon-e2e` | Tests that start the packaged server and use official MCP clients | the jar of the server |
 
-The file capability becomes a module of its own in stage 3 of the
-[improvement plan](plan/2026-12-29-improvement-plan.md); the package rules below already enforce this boundary.
+A capability knows only the SPI, not the engine. Adding the dependency switches it on, `charon.capabilities.<name>.enabled=false`
+switches it off.
 
 ## Adding a capability
 
@@ -55,6 +56,8 @@ class GreetTool implements McpTool<GreetTool.Input, GreetTool.Output> {
 - A failure the model should know about is a `ToolException` (or any `ClientSafeException`).
 - `ToolContext` gives access to the caller, progress reports, log messages for the client and the cancellation token;
   a long-running tool must check the token or register `onCancel`.
+- A `ResourceProvider` that notices changes returns `true` from `reportsChanges()` and calls the listeners it gets through
+  `onChange`; the engine then offers subscriptions and informs the clients.
 - `requiring(…)` names the scopes a caller needs; without it every authenticated caller may use the tool. Resources,
   completions and argument resolvers have `requiredScopes()`: protect every way to the same data.
 - If `mcp.tools.allowed` is not empty, the new tool must be added there.
@@ -67,11 +70,9 @@ an `ArgumentResolver` derives additional template variables for the YAML prompts
 
 | Package | Responsibility |
 |---|---|
-| `capability.fs` | File tools, the resources `mcp://fs/{path}`, the argument resolver for prompts and path completion |
 | `capability.ping` | The tool `ping` |
-| `sandbox` | File access inside one root directory: path normalisation, protection against path traversal and symbolic links, extension allow-list, size limit, client-safe exceptions |
 | `prompt` | Prompts from YAML files: load, convert and validate arguments, render |
-| `config` | Sandbox and prompt settings, the security chain for actuator and error pages |
+| `config` | Prompt settings, the security chain for everything besides `/mcp` |
 
 `CharonApplication` scans only these packages. The beans of the modules come from the auto-configuration.
 
@@ -86,7 +87,7 @@ an `ArgumentResolver` derives additional template variables for the YAML prompts
    and audit come first, so that refused calls are recorded too. An application adds its own interceptor as a bean
    with `@Order`.
 5. The innermost step validates the arguments against the input schema and binds them to the input record.
-6. The tool runs; file tools go through `SandboxService`, which resolves the path inside the sandbox root.
+6. The tool runs; file tools go through `FileStore`, which resolves the path inside its root.
 7. The structured output is validated against the output schema and returned as `structuredContent` and as text.
 
 Notifications and responses of the client get `202` without a body. A request method sent without `id` is not
@@ -99,7 +100,7 @@ executed.
 | `POST` `initialize` | JSON and the header `Mcp-Session-Id`; a supported revision is confirmed, otherwise the latest is offered |
 | `POST` any other request | JSON; if the handler sends progress or log messages, an event stream with these messages and the result |
 | `POST` notification | `202` |
-| `GET` | Event stream for messages that belong to no request (`prompts/list_changed`), one per session |
+| `GET` | Event stream for messages that belong to no request (`list_changed` of prompts and resources, `resources/updated`), one per session |
 | `DELETE` | Ends the session (`204`), cancels its running calls |
 
 | Status | Reason |
@@ -128,17 +129,28 @@ executed.
 | Tool fails (invalid arguments, file not found, access denied, …) | normal result with `isError: true` and a message for the model |
 | Unexpected exception | `-32603 Internal error` for a request, generic tool error for `tools/call`; details only in the server log |
 
-Only exceptions marked with `ClientSafeException` (`McpException`, `ToolException`, sandbox errors) pass their message to the client; their
+Only exceptions marked with `ClientSafeException` (`McpException`, `ToolException`, file errors) pass their message to the client; their
 messages name the client's input (relative paths, argument names), never server paths. Request and response bodies are
 not logged; with `--spring.profiles.active=debug` the log shows method, id and session of each request.
 
-## Sandbox
+## Files
 
-`SandboxPathResolver` accepts only relative paths, resolves `..`, then resolves symbolic links: the real path (for a new
-file, the real path of its nearest existing parent) must lie inside the real sandbox root, dangling links are rejected.
-`SandboxServiceImpl` additionally checks the file extension against `mcp.sandbox.allowed-extensions` (case-insensitive;
-an empty list allows no files) and the size limit, and writes atomically via a temporary file. A link swapped between
-the check and the file operation is not covered (TOCTOU): the sandbox root must not be writable by other users.
+Clients see only the directories under `charon.capabilities.fs.roots`. A path starts with the name of its root:
+`sandbox/docs/cv.md`, as a resource `charon-fs://sandbox/docs/cv.md`. A root is read-only unless `writable: true` is set.
+
+- **Paths.** `FsRoot` accepts only relative paths, resolves `..`, then resolves symbolic links: the real path (for a new
+  file, the real path of its nearest existing parent) must lie inside the real root, dangling links are rejected.
+- **Files.** `FileStore` additionally checks the extension against `allowed-extensions` (case-insensitive; an empty list
+  allows no files), the size limit and write access to the root. It writes atomically via a temporary file; `fs.create`
+  and `fs.move` refuse an existing target.
+- **Search.** `fs.search` compares text literally and has its own matcher for patterns: a regular expression from
+  outside could block the server. It does not follow links and stops when the client cancels.
+- **Content.** UTF-8 without NUL characters is text, everything else a `blob`. `fs.read` returns only text.
+- **Changes.** `FsWatcher` watches all directories below the roots and reports what happened within 200 ms together. Files
+  that clients may not read are never named. `watch: false` switches it off; the server then offers no subscriptions.
+
+A link swapped between the check and the file operation is not covered (TOCTOU): a root must not be writable by other
+users.
 
 ## Security filter chains
 
@@ -149,7 +161,7 @@ The order of the chains matters: Spring Security uses the first chain whose matc
 | 1 | Authorization server (only mode `oauth`) | OAuth endpoints (`/oauth2/*`, OIDC) | Spring Authorization Server defaults, redirect to `/login` |
 | 2 | Login (only mode `oauth`) | `/login`, `/logout`, `/.well-known/oauth-protected-resource` | login form, metadata |
 | 10 | MCP | `/mcp/**` | mode `none`: permit all; `api-key`: `ApiKeyAuthenticationFilter`; `oauth`: Bearer JWT; no HTTP session |
-| 100 | Application (`charon-server`) | everything else | permit all: actuator, error pages |
+| 100 | Application (`charon-server`) | everything else | permit all: `/livez`, `/readyz`, error pages; `/actuator` on its own port, bound to `127.0.0.1` |
 
 The last chain has no matcher and therefore must come last; a regression test (`McpApiKeyAuthTest`) guards this.
 
@@ -158,8 +170,8 @@ The last chain has no matcher and therefore must come last; a regression test (`
 | Scope | Allows |
 |---|---|
 | `mcp` | The connection; tools without a scope of their own, such as `ping` |
-| `files:read` | `fs.read_file`, `fs.list_files`, `fs.list_resources`, `mcp://fs/…`, file contents in prompts, path completion |
-| `files:write` | `fs.create_file`, `fs.write_file`, `fs.delete_file` |
+| `files:read` | `fs.list`, `fs.stat`, `fs.read`, `fs.search`, `charon-fs://…` including subscriptions, file contents in prompts, path completion |
+| `files:write` | `fs.create`, `fs.write`, `fs.move`, `fs.delete` |
 
 - Mode `none` has no scopes: every caller may do everything. API keys have all scopes, or those in
   `mcp.auth.api-key-scopes`. In mode `oauth` the user picks them on the consent page.
@@ -176,10 +188,10 @@ first start and readable only by its owner. Several instances may share it. To r
 
 | Kind | Where | What it checks |
 |---|---|---|
-| Unit | `*Test` next to the code | Engine (dispatcher, handlers, registries, schemas, pagination), sandbox (incl. symbolic links), prompts |
+| Unit | `*Test` next to the code | Engine (dispatcher, handlers, registries, schemas, pagination), files (incl. symbolic links, watcher), prompts |
 | Protocol (MockMvc) | `controller/*Test` | JSON-RPC errors, `isError`, schema validation of arguments, no data in logs |
 | MCP contract | `McpProtocolSchemaTest` | Every response against the official MCP JSON Schema 2025-11-25 (`src/test/resources/mcp-schema`) |
-| BDD | `src/test/resources/features`, `*CucumberTest` | Protocol over HTTP against the running server (`features/protocol`, every message validated against the MCP schema), sandbox, tool registry |
+| BDD | `src/test/resources/features`, `*CucumberTest` | Protocol over HTTP against the running server (`features/protocol`, every message validated against the MCP schema), files (`charon-capability-fs`, `features/fs`), tool registry |
 | Security | `McpApiKeyAuthTest`, `McpOAuthModeTest`, `charon-mcp-security` | Keys, tokens (issuer, audience), scopes on every way to a file, signing key file |
 | Starter | `CharonMcpAutoConfigurationTest` | A foreign application with one tool bean, all modes, without the security module |
 | E2E | `charon-e2e`, `*IT` | The packaged jar as its own process: MCP Java SDK, MCP Inspector CLI, OAuth login with PKCE and consent, restart |
@@ -192,11 +204,11 @@ first start and readable only by its owner. Several instances may share it. To r
   user logs in again. There is one registered client and no dynamic client registration.
 - All API keys share one identity (`api-key`) and one set of scopes.
 - The parameter `resource` (RFC 8707) is accepted but not evaluated: every access token is for `/mcp`.
-- `/actuator` is open in all modes; keep it off the public network.
 - Streams cannot be resumed with `Last-Event-ID`; the server sends no requests to the client (elicitation, sampling).
-- `resources/subscribe` and `resources/list_changed` follow with the file watcher in stage 3.
+- A session has at most 1000 subscriptions. Clients are told about every change of a resource list, but not which entry changed.
+- The file watcher sees only what the operating system reports; network drives often report nothing.
 - Sessions are not shared between instances of the server.
-- `resources/list` shows only the root directory of the sandbox; `fs.list_files` and `fs.list_resources` show the others.
+- `resources/list` shows at most 1000 files; `fs.list` and `fs.search` find the others.
 - Risk levels are declared per tool but do not trigger an approval step yet.
 
 ## Target picture

@@ -7,7 +7,8 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.web.SecurityFilterChain;
 
-/** Everything besides {@code /mcp} and OAuth, which the security module protects: actuator and error pages. */
+/** Everything besides {@code /mcp} and OAuth, which the security module protects: probes, error pages
+ * and the actuator, which listens on its own port of the local machine. */
 @Configuration(proxyBeanMethods = false)
 class WebSecurityConfig {
 

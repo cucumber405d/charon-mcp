@@ -8,7 +8,7 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotEmpty;
 
 @Component
-@ConfigurationProperties(prefix = "mcp.sandbox.prompts")
+@ConfigurationProperties(prefix = "mcp.prompts")
 @Validated
 public class PromptProperties {
 

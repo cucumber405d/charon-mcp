@@ -23,7 +23,7 @@ class ArchitectureTest {
 	static final ArchRule transportKnowsOnlyTheEngine = noClasses()
 			.that().resideInAPackage(ROOT + ".transport..")
 			.should().dependOnClassesThat().resideInAnyPackage(ROOT + ".capability..", ROOT + ".prompt..",
-					ROOT + ".sandbox..", ROOT + ".config..", ROOT + ".security..", ROOT + ".autoconfigure..");
+					ROOT + ".config..", ROOT + ".security..", ROOT + ".autoconfigure..");
 
 	@ArchTest
 	static final ArchRule apiIsPlainJava = classes()
@@ -35,11 +35,11 @@ class ArchitectureTest {
 	static final ArchRule coreKnowsNeitherSpringNorTheServer = noClasses()
 			.that().resideInAPackage(ROOT + ".core..")
 			.should().dependOnClassesThat().resideInAnyPackage("org.springframework..", "jakarta.servlet..", ROOT + ".transport..",
-					ROOT + ".capability..", ROOT + ".prompt..", ROOT + ".sandbox..", ROOT + ".config..");
+					ROOT + ".capability..", ROOT + ".prompt..", ROOT + ".config..");
 
 	@ArchTest
 	static final ArchRule capabilitiesSeeOnlyTheSpi = noClasses()
-			.that().resideInAnyPackage(ROOT + ".capability..", ROOT + ".sandbox..")
+			.that().resideInAnyPackage(ROOT + ".capability..")
 			.should().dependOnClassesThat().resideInAnyPackage(ROOT + ".core..", ROOT + ".prompt..",
 					ROOT + ".transport..", ROOT + ".security..", ROOT + ".autoconfigure..");
 
@@ -47,7 +47,7 @@ class ArchitectureTest {
 	static final ArchRule reusableModulesDoNotKnowTheServer = noClasses()
 			.that().resideInAnyPackage(ROOT + ".security..", ROOT + ".autoconfigure..")
 			.should().dependOnClassesThat().resideInAnyPackage(ROOT + ".capability..", ROOT + ".prompt..",
-					ROOT + ".sandbox..", ROOT + ".config..");
+					ROOT + ".config..");
 
 	@ArchTest
 	static final ArchRule noCyclesBetweenPackages = slices().matching(ROOT + ".(*)..").should().beFreeOfCycles();

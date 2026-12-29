@@ -16,13 +16,14 @@ platform.
 ## What it does today
 
 - MCP over JSON-RPC 2.0 at `POST /mcp`: `initialize`, `ping`, `tools/list`, `tools/call`, `resources/list`,
-  `resources/read`, `resources/templates/list`, `prompts/list`, `prompts/get`, `completion/complete`,
+  `resources/read`, `resources/templates/list`, `resources/subscribe`, `resources/unsubscribe`, `prompts/list`, `prompts/get`, `completion/complete`,
   `logging/setLevel`
 - Streamable HTTP with sessions, version negotiation (2025-11-25, 2025-06-18), `Origin` check; SSE for progress and log
-  messages during a call and for `prompts/list_changed`; running calls can be cancelled
-- File tools in a sandbox: `fs.read_file`, `fs.list_files`, `fs.create_file`, `fs.write_file`, `fs.delete_file`,
-  `fs.list_resources`; protection against path traversal and symbolic links pointing outside, allow-list of file
-  extensions, size limit
+  messages during a call and for changed prompts and files; running calls can be cancelled
+- Files as a module that a property switches off (`charon-capability-fs`): `fs.list`, `fs.stat`, `fs.read`, `fs.search`,
+  `fs.create`, `fs.write`, `fs.move`, `fs.delete`; several released directories, read-only or writable; protection
+  against path traversal and symbolic links pointing outside, allow-list of file extensions, size limit
+- Files as resources `charon-fs://…`, text or binary; clients can subscribe and are told about changes
 - Tool failures come back as results with `isError: true` and a message the model can act on; server paths and
   file contents never reach the client or the log
 - Every tool publishes JSON Schemas for input and output in `tools/list`, generated from its Java records; arguments

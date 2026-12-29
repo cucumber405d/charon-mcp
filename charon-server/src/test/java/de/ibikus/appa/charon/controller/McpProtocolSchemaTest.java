@@ -56,8 +56,8 @@ class McpProtocolSchemaTest {
 
 	@DynamicPropertySource
 	static void props(DynamicPropertyRegistry registry) {
-		registry.add("mcp.sandbox.root", () -> sandbox.toString());
-		registry.add("mcp.sandbox.prompts.dir", () -> prompts.toString());
+		registry.add("charon.capabilities.fs.roots.sandbox.path", () -> sandbox.toString());
+		registry.add("mcp.prompts.dir", () -> prompts.toString());
 	}
 
 	private JsonNode rpc(String method, String params) throws Exception {
@@ -82,10 +82,10 @@ class McpProtocolSchemaTest {
 
 	@Test
 	void completion() throws Exception {
-		JsonNode response = rpc("completion/complete", "{\"ref\":{\"type\":\"ref/resource\",\"uri\":\"mcp://fs/{path}\"},"
-				+ "\"argument\":{\"name\":\"path\",\"value\":\"HE\"}}");
+		JsonNode response = rpc("completion/complete", "{\"ref\":{\"type\":\"ref/resource\",\"uri\":\"charon-fs://{+path}\"},"
+				+ "\"argument\":{\"name\":\"path\",\"value\":\"sandbox/HE\"}}");
 		assertResult(response, "CompleteResult");
-		assertThat(response.at("/result/completion/values/0").asString()).isEqualTo("hello.txt");
+		assertThat(response.at("/result/completion/values/0").asString()).isEqualTo("sandbox/hello.txt");
 	}
 
 	@Test
@@ -106,13 +106,13 @@ class McpProtocolSchemaTest {
 
 	@Test
 	void toolsCallSuccess() throws Exception {
-		assertResult(rpc("tools/call", "{\"name\":\"fs.read_file\",\"arguments\":{\"path\":\"hello.txt\"}}"),
+		assertResult(rpc("tools/call", "{\"name\":\"fs.read\",\"arguments\":{\"path\":\"sandbox/hello.txt\"}}"),
 				"CallToolResult");
 	}
 
 	@Test
 	void toolsCallToolError() throws Exception {
-		JsonNode response = rpc("tools/call", "{\"name\":\"fs.read_file\",\"arguments\":{\"path\":\"missing.txt\"}}");
+		JsonNode response = rpc("tools/call", "{\"name\":\"fs.read\",\"arguments\":{\"path\":\"sandbox/missing.txt\"}}");
 		assertResult(response, "CallToolResult");
 		assertThat(response.at("/result/isError").asBoolean()).isTrue();
 	}
@@ -124,7 +124,7 @@ class McpProtocolSchemaTest {
 
 	@Test
 	void resourcesRead() throws Exception {
-		assertResult(rpc("resources/read", "{\"uri\":\"mcp://fs/hello.txt\"}"), "ReadResourceResult");
+		assertResult(rpc("resources/read", "{\"uri\":\"charon-fs://sandbox/hello.txt\"}"), "ReadResourceResult");
 	}
 
 	@Test
@@ -139,20 +139,20 @@ class McpProtocolSchemaTest {
 
 	@Test
 	void promptsGet() throws Exception {
-		assertResult(rpc("prompts/get", "{\"name\":\"fs.first_lines\",\"arguments\":{\"path\":\"hello.txt\",\"lines\":\"1\"}}"),
+		assertResult(rpc("prompts/get", "{\"name\":\"fs.first_lines\",\"arguments\":{\"path\":\"sandbox/hello.txt\",\"lines\":\"1\"}}"),
 				"GetPromptResult");
 	}
 
 	@Test
 	void toolsCallWithStructuredContent() throws Exception {
-		JsonNode response = rpc("tools/call", "{\"name\":\"fs.list_files\",\"arguments\":{\"path\":\".\"}}");
+		JsonNode response = rpc("tools/call", "{\"name\":\"fs.list\",\"arguments\":{\"path\":\"sandbox\"}}");
 		assertResult(response, "CallToolResult");
 		assertThat(response.at("/result/structuredContent/files/0/name").asString()).isEqualTo("hello.txt");
 	}
 
 	@Test
 	void resourceNotFound() throws Exception {
-		JsonNode response = rpc("resources/read", "{\"uri\":\"mcp://fs/missing.txt\"}");
+		JsonNode response = rpc("resources/read", "{\"uri\":\"charon-fs://sandbox/missing.txt\"}");
 		assertThat(SCHEMA.violations("JSONRPCErrorResponse", response)).as("%s", response).isEmpty();
 		assertThat(response.at("/error/code").asInt()).isEqualTo(-32002);
 	}

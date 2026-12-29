@@ -17,6 +17,7 @@ import org.springframework.core.annotation.Order;
 import de.ibikus.appa.charon.api.caller.Caller;
 import de.ibikus.appa.charon.api.completion.CompletionProvider;
 import de.ibikus.appa.charon.api.prompt.PromptProvider;
+import de.ibikus.appa.charon.api.resource.ResourceChangeListener;
 import de.ibikus.appa.charon.api.resource.ResourceProvider;
 import de.ibikus.appa.charon.api.tool.McpTool;
 import de.ibikus.appa.charon.core.handler.CompleteHandler;
@@ -27,6 +28,7 @@ import de.ibikus.appa.charon.core.handler.PingHandler;
 import de.ibikus.appa.charon.core.handler.PromptsGetHandler;
 import de.ibikus.appa.charon.core.handler.ResourcesReadHandler;
 import de.ibikus.appa.charon.core.handler.SetLevelHandler;
+import de.ibikus.appa.charon.core.handler.SubscriptionHandler;
 import de.ibikus.appa.charon.core.handler.ToolsCallHandler;
 import de.ibikus.appa.charon.core.page.Paginator;
 import de.ibikus.appa.charon.core.prompt.PromptRegistry;
@@ -87,10 +89,21 @@ public class CharonMcpAutoConfiguration {
 	}
 
 	@Bean
-	SessionRegistry sessionRegistry(HttpTransportProperties http, PromptRegistry prompts) {
+	SessionRegistry sessionRegistry(HttpTransportProperties http, PromptRegistry prompts, ResourceRegistry resources) {
 		SessionRegistry sessions = new SessionRegistry(http.sessionTimeout(), http.maxSessions(), InstantSource.system());
 		prompts.onChange(() -> sessions
 				.broadcast(JsonRpcMessages.notification("notifications/prompts/list_changed", null)));
+		resources.onChange(new ResourceChangeListener() {
+			@Override
+			public void listChanged() {
+				sessions.broadcast(JsonRpcMessages.notification("notifications/resources/list_changed", null));
+			}
+
+			@Override
+			public void updated(String canonicalUri) {
+				sessions.notifySubscribers(canonicalUri, JsonRpcMessages::resourceUpdated);
+			}
+		});
 		return sessions;
 	}
 
@@ -176,6 +189,16 @@ public class CharonMcpAutoConfiguration {
 	@Bean
 	McpMethodHandler resourcesReadHandler(ResourceRegistry registry) {
 		return new ResourcesReadHandler(registry);
+	}
+
+	@Bean
+	McpMethodHandler subscribeHandler(ResourceRegistry registry) {
+		return SubscriptionHandler.subscribe(registry);
+	}
+
+	@Bean
+	McpMethodHandler unsubscribeHandler(ResourceRegistry registry) {
+		return SubscriptionHandler.unsubscribe(registry);
 	}
 
 	@Bean

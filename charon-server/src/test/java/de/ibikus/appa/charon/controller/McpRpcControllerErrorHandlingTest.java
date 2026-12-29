@@ -58,8 +58,8 @@ class McpRpcControllerErrorHandlingTest {
 
 	@DynamicPropertySource
 	static void props(DynamicPropertyRegistry registry) {
-		registry.add("mcp.sandbox.root", () -> sandbox.toString());
-		registry.add("mcp.sandbox.prompts.dir", () -> prompts.toString());
+		registry.add("charon.capabilities.fs.roots.sandbox.path", () -> sandbox.toString());
+		registry.add("mcp.prompts.dir", () -> prompts.toString());
 	}
 
 	@BeforeEach
@@ -86,7 +86,7 @@ class McpRpcControllerErrorHandlingTest {
 		Files.writeString(outside.resolve("secret.txt"), "TOP SECRET");
 		Symlinks.createOrSkip(sandbox.resolve("link"), outside);
 
-		callTool("fs.read_file", "{\"path\":\"link/secret.txt\"}")
+		callTool("fs.read", "{\"path\":\"sandbox/link/secret.txt\"}")
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.result.isError").value(true))
 				.andExpect(jsonPath("$.result.content[0].text", Matchers.not(Matchers.containsString("TOP SECRET"))));
@@ -94,7 +94,7 @@ class McpRpcControllerErrorHandlingTest {
 
 	@Test
 	void missingFileIsAToolErrorWithoutServerPath() throws Exception {
-		String text = callTool("fs.read_file", "{\"path\":\"nope.txt\"}")
+		String text = callTool("fs.read", "{\"path\":\"sandbox/nope.txt\"}")
 				.andExpect(jsonPath("$.error").doesNotExist())
 				.andExpect(jsonPath("$.result.isError").value(true))
 				.andReturn().getResponse().getContentAsString();
@@ -104,21 +104,21 @@ class McpRpcControllerErrorHandlingTest {
 
 	@Test
 	void forbiddenExtensionIsAToolError() throws Exception {
-		callTool("fs.create_file", "{\"path\":\"x.exe\",\"content\":\"MZ\"}")
+		callTool("fs.create", "{\"path\":\"sandbox/x.exe\",\"content\":\"MZ\"}")
 				.andExpect(jsonPath("$.result.isError").value(true));
 		assertThat(sandbox.resolve("x.exe")).doesNotExist();
 	}
 
 	@Test
 	void argumentsAreValidatedAgainstTheToolSchema() throws Exception {
-		callTool("fs.read_file", "{\"path\":123,\"bogus\":true}")
+		callTool("fs.read", "{\"path\":123,\"bogus\":true}")
 				.andExpect(jsonPath("$.result.isError").value(true))
 				.andExpect(jsonPath("$.result.content[0].text", Matchers.containsString("Invalid arguments")));
 	}
 
 	@Test
 	void missingRequiredArgumentIsAToolError() throws Exception {
-		callTool("fs.read_file", "{}")
+		callTool("fs.read", "{}")
 				.andExpect(jsonPath("$.result.isError").value(true))
 				.andExpect(jsonPath("$.result.content[0].text", Matchers.containsString("path")));
 	}
@@ -126,7 +126,7 @@ class McpRpcControllerErrorHandlingTest {
 	@Test
 	void successfulReadIsNotAnError() throws Exception {
 		Files.writeString(sandbox.resolve("hello.txt"), "hi");
-		callTool("fs.read_file", "{\"path\":\"hello.txt\"}")
+		callTool("fs.read", "{\"path\":\"sandbox/hello.txt\"}")
 				.andExpect(jsonPath("$.result.isError").value(false))
 				.andExpect(jsonPath("$.result.content[0].text").value("hi"));
 	}
@@ -154,7 +154,7 @@ class McpRpcControllerErrorHandlingTest {
 	@Test
 	void fileContentNeverReachesTheLog(CapturedOutput output) throws Exception {
 		Files.writeString(sandbox.resolve("private.txt"), "PRIVATE-CONTENT-4711");
-		callTool("fs.read_file", "{\"path\":\"private.txt\"}")
+		callTool("fs.read", "{\"path\":\"sandbox/private.txt\"}")
 				.andExpect(jsonPath("$.result.content[0].text").value("PRIVATE-CONTENT-4711"));
 
 		assertThat(output.getAll()).doesNotContain("PRIVATE-CONTENT-4711");

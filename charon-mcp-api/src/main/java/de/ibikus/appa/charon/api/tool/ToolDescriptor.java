@@ -6,7 +6,7 @@ import java.util.Set;
 /**
  * How a tool presents itself to the client.
  *
- * @param name        unique name, e.g. {@code fs.read_file}
+ * @param name        unique name, e.g. {@code fs.read}
  * @param title       display name for people
  * @param description what the tool does, written for the model
  * @param risk        what the tool can do to the outside world

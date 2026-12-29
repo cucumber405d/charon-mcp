@@ -7,6 +7,7 @@ import java.util.stream.Collectors;
 import de.ibikus.appa.charon.api.caller.Caller;
 import de.ibikus.appa.charon.api.content.ResourceContents;
 import de.ibikus.appa.charon.api.error.McpException;
+import de.ibikus.appa.charon.api.resource.ResourceChangeListener;
 import de.ibikus.appa.charon.api.resource.ResourceDescriptor;
 import de.ibikus.appa.charon.api.resource.ResourceProvider;
 import de.ibikus.appa.charon.api.resource.ResourceTemplate;
@@ -50,11 +51,29 @@ public final class ResourceRegistry {
 
 	/** @throws McpException if there is no such resource or the caller lacks a scope */
 	public List<ResourceContents> read(String uri, Caller caller) {
+		return provider(uri, caller).read(uri);
+	}
+
+	/** Whether at least one provider notices changes. */
+	public boolean reportsChanges() {
+		return providers.stream().anyMatch(ResourceProvider::reportsChanges);
+	}
+
+	public void onChange(ResourceChangeListener listener) {
+		providers.forEach(provider -> provider.onChange(listener));
+	}
+
+	/** The URI under which changes of this resource are reported; same errors as {@link #read}. */
+	public String canonicalUri(String uri, Caller caller) {
+		return provider(uri, caller).canonicalUri(uri);
+	}
+
+	private ResourceProvider provider(String uri, Caller caller) {
 		ResourceProvider provider = providers.stream().filter(p -> uri.startsWith(p.uriPrefix())).findFirst()
 				.orElseThrow(() -> McpException.resourceNotFound(uri));
 		if (!caller.hasScopes(provider.requiredScopes())) {
 			throw McpException.insufficientScope(provider.requiredScopes());
 		}
-		return provider.read(uri);
+		return provider;
 	}
 }

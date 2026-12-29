@@ -54,11 +54,12 @@ public class ProtocolSteps {
 		client.headers.remove(name);
 	}
 
+	@When("the file {string} changes")
 	@Given("the sandbox contains {string}")
 	public void theSandboxContains(String path) throws Exception {
 		var file = ProtocolServer.SANDBOX.resolve(path);
 		Files.createDirectories(file.getParent());
-		Files.writeString(file, "content");
+		Files.writeString(file, "content " + System.nanoTime());
 	}
 
 	@Given("the client listens for messages of the server")
@@ -189,11 +190,32 @@ public class ProtocolSteps {
 		assertThat(actual).isEqualTo(expected);
 	}
 
+	/** Other notifications may come first: all clients see the changes other scenarios make. */
 	@Then("the client receives the notification {string}")
 	public void theClientReceivesTheNotification(String method) throws Exception {
-		JsonNode message = stream.poll(10, TimeUnit.SECONDS);
-		assertThat(message).isNotNull();
-		assertThat(message.get("method").asString()).isEqualTo(method);
+		await(method, "");
+	}
+
+	@Then("the client learns that {string} has changed")
+	public void theClientLearnsThatAResourceHasChanged(String uri) throws Exception {
+		await("notifications/resources/updated", uri);
+	}
+
+	@Then("the client gets no message about {string}")
+	public void theClientGetsNoMessageAbout(String uri) throws Exception {
+		for (JsonNode message = stream.poll(1, TimeUnit.SECONDS); message != null; message = stream.poll(1,
+				TimeUnit.SECONDS)) {
+			assertThat(message.at("/params/uri").asString("")).isNotEqualTo(uri);
+		}
+	}
+
+	private void await(String method, String uri) throws InterruptedException {
+		long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+		JsonNode message;
+		do {
+			message = stream.poll(end - System.nanoTime(), TimeUnit.NANOSECONDS);
+			assertThat(message).as("%s %s", method, uri).isNotNull();
+		} while (!message.get("method").asString().equals(method) || !message.at("/params/uri").asString("").equals(uri));
 	}
 
 	private static String request(int id, String method, String params) {

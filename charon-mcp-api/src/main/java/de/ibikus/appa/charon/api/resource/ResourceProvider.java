@@ -8,7 +8,7 @@ import de.ibikus.appa.charon.api.content.ResourceContents;
 /** A source of resources. The engine routes {@code resources/read} to the provider that owns the URI. */
 public interface ResourceProvider {
 
-	/** The part all URIs of this provider start with, e.g. {@code mcp://fs/}. */
+	/** The part all URIs of this provider start with, e.g. {@code charon-fs://}. */
 	String uriPrefix();
 
 	/**
@@ -33,4 +33,22 @@ public interface ResourceProvider {
 	 * @throws de.ibikus.appa.charon.api.error.McpException {@code resourceNotFound} if there is no such resource
 	 */
 	List<ResourceContents> read(String uri);
+
+	/** Whether this provider notices changes and calls the listeners of {@link #onChange}. */
+	default boolean reportsChanges() {
+		return false;
+	}
+
+	/** Registers a listener for changes; ignored by providers that do not report them. */
+	default void onChange(ResourceChangeListener listener) {
+	}
+
+	/**
+	 * One URI for all spellings of the same resource, so that a subscription finds its changes.
+	 *
+	 * @throws de.ibikus.appa.charon.api.error.McpException if the URI is malformed
+	 */
+	default String canonicalUri(String uri) {
+		return uri;
+	}
 }

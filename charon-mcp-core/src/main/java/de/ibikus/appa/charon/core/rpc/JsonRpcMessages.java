@@ -45,6 +45,10 @@ public final class JsonRpcMessages {
 		return message;
 	}
 
+	public static ObjectNode resourceUpdated(String uri) {
+		return notification("notifications/resources/updated", MAPPER.createObjectNode().put("uri", uri));
+	}
+
 	static ObjectNode progress(JsonNode token, double progress, Double total, String text) {
 		ObjectNode params = MAPPER.createObjectNode();
 		params.set("progressToken", token);

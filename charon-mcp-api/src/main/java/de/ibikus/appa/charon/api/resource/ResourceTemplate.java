@@ -7,7 +7,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 /**
  * An entry of {@code resources/templates/list}.
  *
- * @param uriTemplate RFC 6570 template, e.g. <code>mcp://fs/{path}</code>
+ * @param uriTemplate RFC 6570 template, e.g. <code>charon-fs://{+path}</code>
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record ResourceTemplate(String uriTemplate, String name, String title, String description, String mimeType) {

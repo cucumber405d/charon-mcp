@@ -43,7 +43,7 @@ Request:
   "params": {
     "name": "fs.summarize_file",
     "arguments": {
-      "path": "docs/prompts/sample.txt",
+      "path": "sandbox/hello.txt",
       "maxBullets": "5"
     }
   }
