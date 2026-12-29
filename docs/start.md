@@ -74,6 +74,7 @@ All settings are in `charon-server/src/main/resources/application.yml`; the impo
 | `MCP_API_KEYS` | — | Several API keys, comma-separated (mode `api-key`) |
 | `MCP_API_KEY_SCOPES` | `*` (all) | What callers with an API key may do, e.g. `files:read` (mode `api-key`) |
 | `MCP_JWT_KEY_FILE` | `./data/keys/jwt-signing.json` | Key that signs the tokens, created if missing; keep it secret (mode `oauth`) |
+| `MCP_TRUSTED_CLIENT_HOSTS` | — | Hosts whose clients need no registration, comma-separated; `*` stands for all (mode `oauth`) |
 | `MCP_USER_NAME` | `mcp-user` | Login for the OAuth flow (mode `oauth`) |
 | `MCP_USER_PASSWORD` | `change-me` | Password for that login: set your own |
 
@@ -200,6 +201,11 @@ with `403`.
 ```bash
 MCP_AUTH_MODE=oauth MCP_USER_PASSWORD=my-password java -jar charon-server/target/charon-server-0.3.0-SNAPSHOT.jar
 ```
+
+Other clients: enter their redirect URIs for the registered client, or allow clients that identify themselves with
+the URL of a *Client ID Metadata Document*: `MCP_TRUSTED_CLIENT_HOSTS=app.example.com` for a client id such as
+`https://app.example.com/client.json`. The server must be able to reach that host. The consent page then shows the
+host, the name the client gives itself, and where the answer goes.
 
 The signing key is kept in `MCP_JWT_KEY_FILE`, so an access token stays valid across a restart.
 The login and the OAuth endpoints exist only in this mode.

@@ -45,7 +45,8 @@ platform.
   agreed to this very call; works in both generations of the protocol
 - Prompt templates in YAML; arguments converted and validated against JSON Schema, then rendered (`docs/prompts`)
 - Three security modes: `none`, `api-key`, `oauth` (built-in OAuth 2.1 authorization server with PKCE, consent
-  page and a signing key that survives restarts)
+  page and a signing key that survives restarts); clients of trusted hosts need no registration (Client ID Metadata
+  Documents), and every answer names its issuer (RFC 9207)
 - Scopes on tools and resources: a client with `files:read` cannot change files; a refused call names the missing scope
 - Audit line, metric and trace span for every tool call, without its arguments
 - Usable in other applications: `charon-mcp-spring-boot-starter` turns a Spring Boot application into an MCP server

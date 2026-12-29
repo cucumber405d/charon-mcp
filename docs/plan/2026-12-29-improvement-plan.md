@@ -67,7 +67,8 @@ Testcontainers появятся вместе с Docker-образом на эт�
 2. **Подтверждения** (готово): MRTR и `elicitation/create` для опасных инструментов (`mcp.tools.approval`), `db.execute` с
    отдельной ролью и scope `db:write`. `requestState` — случайный одноразовый ключ к записи в памяти сервера, а не
    подписанные данные: одноразовость всё равно требует памяти на сервере.
-3. **Авторизация**: `iss` (RFC 9207), Client ID Metadata Documents.
+3. **Авторизация** (готово): `iss` (RFC 9207), Client ID Metadata Documents для доверенных хостов
+   (`mcp.auth.oauth.trusted-client-hosts`, по умолчанию пусто), своя страница согласия.
 
 Отличия от раздела 2.4: отдельного интерфейса `ProtocolProfile` нет, различия держат `Era`, `ModernRequests` и
 `McpDispatcher`. `cacheScope` всегда `private`.
