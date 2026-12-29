@@ -54,6 +54,7 @@ platform.
 - Scopes on tools and resources: a client with `files:read` cannot change files; a refused call names the missing scope
 - Audit line, metric and trace span for every tool call, without its arguments
 - Usable in other applications: `charon-mcp-spring-boot-starter` turns a Spring Boot application into an MCP server
+- Container image without root (Jib) and a Compose file with demo database and mail server
 - Observability: Actuator, Prometheus metrics, OpenTelemetry tracing, structured JSON logs
 - Tests: unit tests, BDD scenarios with Cucumber, architecture rules (ArchUnit) and a contract test that checks every
   response against the official MCP JSON Schema; end-to-end tests of the packaged server with the MCP Java SDK and the
@@ -64,7 +65,7 @@ platform.
 - Drafts of table descriptions by a local language model, for review by a person
 - Mail: attachments, replies within a conversation, OAuth login at the mail server
 - Telegram connector: messages, notifications, human-in-the-loop approval from the phone
-- Persistent audit log, container image, deployment to Kubernetes
+- Persistent audit log, deployment to Kubernetes
 
 The target picture is described in [`docs/projektbeschreibung-de.pdf`](docs/projektbeschreibung-de.pdf) (German, one page).
 
@@ -80,6 +81,13 @@ java -jar charon-server/target/charon-server-0.3.0-SNAPSHOT.jar
 npx @modelcontextprotocol/inspector --cli http://localhost:8080/mcp --transport http --method tools/list
 ```
 
+With Docker, including a demo database and a mail server:
+
+```bash
+./mvnw -Pimage package -pl charon-server -am -DskipTests
+docker compose up -d --wait      # then http://localhost:8080/swagger-ui.html
+```
+
 Configuration, security modes and connecting a client: [`docs/start.md`](docs/start.md).
 
 ## Documentation
@@ -88,6 +96,8 @@ Configuration, security modes and connecting a client: [`docs/start.md`](docs/st
 |---|---|
 | [`docs/start.md`](docs/start.md) | Build, run, configure, connect a client |
 | [`docs/architecture.md`](docs/architecture.md) | Components, request flow, security chains, known limits |
+| [`docs/adr`](docs/adr/README.md) | Decisions and their reasons |
+| [`docs/release.md`](docs/release.md), [`CHANGELOG.md`](CHANGELOG.md) | How to publish a version, what is in it |
 | [`docs/examples/json-rpc.md`](docs/examples/json-rpc.md) | JSON-RPC calls with curl |
 | [`docs/prompts/README.md`](docs/prompts/README.md) | Prompt template format and examples |
 | [`docs/plan/2026-12-29-improvement-plan.md`](docs/plan/2026-12-29-improvement-plan.md) | Review and roadmap (Russian) |
@@ -96,7 +106,7 @@ Configuration, security modes and connecting a client: [`docs/start.md`](docs/st
 
 Java 25 · Spring Boot 4.2 · Spring Security 7 (incl. authorization server) · OAuth 2.1 / JWT · Jackson 3 (JSON, YAML) ·
 networknt JSON Schema Validator · victools JSON Schema Generator · Micrometer · OpenTelemetry · Prometheus · Logback / Logstash encoder · JUnit 6 ·
-Cucumber · ArchUnit · JaCoCo · Maven (multi-module) · GitHub Actions
+Cucumber · ArchUnit · JaCoCo · Maven (multi-module) · Jib · Docker Compose · GitHub Actions
 
 ## License
 

@@ -1,0 +1,1 @@
+Clients of Charon can read and change the files in this directory.

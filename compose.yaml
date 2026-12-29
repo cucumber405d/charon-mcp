@@ -1,0 +1,69 @@
+# Charon with everything it can talk to: the demo database and a mail server for tests.
+#
+#   ./mvnw -Pimage package -pl charon-server -am -DskipTests     # builds the image
+#   docker compose up -d --wait
+#
+# MCP at http://localhost:8080/mcp, Swagger UI at http://localhost:8080/swagger-ui.html. For trying out only: no login, known
+# passwords; therefore all ports are open only for this computer.
+include:
+  - demo/workshop/compose.yaml
+
+services:
+  charon:
+    image: ghcr.io/cucumber405d/charon-mcp:${CHARON_VERSION:-0.3.0-SNAPSHOT}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      mail:
+        condition: service_started
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      MCP_API_DOCS_ENABLED: "true"
+      # MCP Inspector and Swagger UI
+      MCP_ALLOWED_ORIGINS: http://localhost:6274,http://127.0.0.1:6274,http://localhost:8080
+      MCP_DB_ENABLED: "true"
+      MCP_DB_URL: jdbc:postgresql://postgres:5432/workshop
+      MCP_DB_PASSWORD: charon-demo
+      MCP_DB_SCHEMAS: workshop
+      MCP_DB_CATALOG_DIR: /charon/catalog
+      MCP_MAIL_ENABLED: "true"
+      MCP_MAIL_IMAP_HOST: mail
+      MCP_MAIL_IMAP_PORT: 3143
+      MCP_MAIL_IMAP_SECURITY: NONE
+      MCP_MAIL_USER: dante@example.com
+      MCP_MAIL_PASSWORD: charon-demo
+      MCP_MAIL_SEND_ENABLED: "true"
+      MCP_MAIL_SMTP_HOST: mail
+      MCP_MAIL_SMTP_PORT: 3025
+      MCP_MAIL_SMTP_SECURITY: NONE
+      MCP_MAIL_ALLOWED_RECIPIENTS: "@example.com"
+    volumes:
+      - charon-data:/charon/data
+      - ./demo/workshop/catalog:/charon/catalog:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      # The image has no curl
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/localhost/8080 && printf 'GET /readyz HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q ' 200' <&3"]
+      interval: 3s
+      timeout: 5s
+      retries: 40
+
+  # GreenMail: keeps mails in memory and delivers nothing to the outside
+  mail:
+    image: greenmail/standalone:2.1.19
+    environment:
+      GREENMAIL_OPTS: >-
+        -Dgreenmail.setup.test.smtp -Dgreenmail.setup.test.imap -Dgreenmail.hostname=0.0.0.0
+        -Dgreenmail.users=dante:charon-demo@example.com -Dgreenmail.users.login=email
+    ports:
+      - "127.0.0.1:3025:3025"
+      - "127.0.0.1:3143:3143"
+
+volumes:
+  charon-data:
