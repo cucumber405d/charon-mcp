@@ -2,9 +2,11 @@ package de.ibikus.appa.charon.core.tool;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -48,6 +50,12 @@ public final class ToolRegistry {
 				.filter(definition -> policy.test(definition.name())).toList();
 	}
 
+	/** The scopes the available tools require. */
+	public Set<String> scopes() {
+		return tools.values().stream().filter(tool -> policy.test(tool.definition().name()))
+				.flatMap(tool -> tool.descriptor().requiredScopes().stream()).collect(Collectors.toUnmodifiableSet());
+	}
+
 	/** @throws McpException invalid params if the tool is unknown or denied */
 	RegisteredTool<?, ?> require(String name) {
 		RegisteredTool<?, ?> tool = tools.get(name);
@@ -66,7 +74,7 @@ public final class ToolRegistry {
 		ObjectNode output = tool.outputType() == Void.class ? null : schemas.outputSchema(tool.outputType());
 		ToolDefinition definition = new ToolDefinition(descriptor.name(), descriptor.title(), descriptor.description(),
 				input, output, descriptor.annotations());
-		return new RegisteredTool<>(tool, definition, JsonSchemas.compile(input),
+		return new RegisteredTool<>(tool, descriptor, definition, JsonSchemas.compile(input),
 				output == null ? null : JsonSchemas.compile(output));
 	}
 }

@@ -49,7 +49,7 @@ public class ToolServiceSteps {
 
 	@When("the client calls the tool {string}")
 	public void theClientCallsTheTool(String name) {
-		ToolInvoker invoker = new ToolInvoker(registry(), MAPPER);
+		ToolInvoker invoker = new ToolInvoker(registry(), MAPPER, List.of());
 		failure = catchThrowable(() -> invoker.invoke(name, MAPPER.createObjectNode(), RequestContext.anonymous()));
 	}
 

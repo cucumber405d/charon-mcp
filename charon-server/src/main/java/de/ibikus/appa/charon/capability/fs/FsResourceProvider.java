@@ -1,6 +1,7 @@
 package de.ibikus.appa.charon.capability.fs;
 
 import java.util.List;
+import java.util.Set;
 
 import org.springframework.stereotype.Component;
 
@@ -26,6 +27,11 @@ class FsResourceProvider implements ResourceProvider {
 	@Override
 	public String uriPrefix() {
 		return FsUris.PREFIX;
+	}
+
+	@Override
+	public Set<String> requiredScopes() {
+		return Set.of(FsScopes.READ);
 	}
 
 	@Override

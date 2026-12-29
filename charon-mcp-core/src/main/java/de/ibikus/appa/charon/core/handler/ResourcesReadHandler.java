@@ -28,6 +28,6 @@ public final class ResourcesReadHandler implements McpMethodHandler {
 
 	@Override
 	public Object handle(ObjectNode params, RequestContext context) {
-		return new Result(registry.read(Params.requiredString(params, "uri")));
+		return new Result(registry.read(Params.requiredString(params, "uri"), context));
 	}
 }

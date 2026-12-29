@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
 
+import de.ibikus.appa.charon.api.caller.Caller;
 import org.junit.jupiter.api.Test;
 
 import de.ibikus.appa.charon.api.tool.LogLevel;
@@ -44,7 +45,7 @@ class McpDispatcherSessionTest {
 	}), List.of(NotificationHandlers.initialized(), NotificationHandlers.cancelled()), MAPPER);
 
 	private Optional<ObjectNode> dispatch(String message) {
-		return dispatcher.dispatch(MAPPER.readTree(message), RequestContext.of(null, session, sent::add));
+		return dispatcher.dispatch(MAPPER.readTree(message), RequestContext.of(Caller.UNRESTRICTED, session, sent::add));
 	}
 
 	private Optional<ObjectNode> work(String params) {

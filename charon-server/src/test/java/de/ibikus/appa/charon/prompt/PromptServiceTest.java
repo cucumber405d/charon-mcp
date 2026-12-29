@@ -9,8 +9,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import de.ibikus.appa.charon.api.caller.Caller;
 import org.junit.jupiter.api.BeforeEach;
+import de.ibikus.appa.charon.api.caller.Caller;
 import org.junit.jupiter.api.Test;
+import de.ibikus.appa.charon.api.caller.Caller;
 import org.junit.jupiter.api.io.TempDir;
 
 import de.ibikus.appa.charon.api.content.Content;
@@ -67,7 +70,7 @@ class PromptServiceTest {
 
 	@Test
 	void getConvertsResolvesAndRenders() {
-		PromptResult result = service.get("greet", Map.of("who", "Dante", "times", "3")).orElseThrow();
+		PromptResult result = service.get("greet", Map.of("who", "Dante", "times", "3"), Caller.UNRESTRICTED).orElseThrow();
 
 		assertThat(result.messages()).containsExactly(
 				new PromptMessage(PromptMessage.Role.USER, Content.text("Be polite")),
@@ -76,13 +79,13 @@ class PromptServiceTest {
 
 	@Test
 	void invalidArgumentsStopBeforeTheResolvers() {
-		assertThatThrownBy(() -> service.get("greet", Map.of("times", "0"))).isInstanceOf(PromptValidationException.class)
+		assertThatThrownBy(() -> service.get("greet", Map.of("times", "0"), Caller.UNRESTRICTED)).isInstanceOf(PromptValidationException.class)
 				.hasMessageContaining("who").hasMessageContaining("times");
 		assertThat(resolverCalled).isFalse();
 	}
 
 	@Test
 	void unknownPromptIsLeftToOtherProviders() {
-		assertThat(service.get("nope", Map.of())).isEmpty();
+		assertThat(service.get("nope", Map.of(), Caller.UNRESTRICTED)).isEmpty();
 	}
 }

@@ -22,6 +22,6 @@ public final class PromptsGetHandler implements McpMethodHandler {
 
 	@Override
 	public Object handle(ObjectNode params, RequestContext context) {
-		return registry.get(Params.requiredString(params, "name"), Params.strings(params, "arguments"));
+		return registry.get(Params.requiredString(params, "name"), Params.strings(params, "arguments"), context);
 	}
 }

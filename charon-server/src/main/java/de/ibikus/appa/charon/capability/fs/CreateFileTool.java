@@ -30,7 +30,7 @@ class CreateFileTool implements McpTool<CreateFileTool.Input, Void> {
 	@Override
 	public ToolDescriptor descriptor() {
 		return new ToolDescriptor("fs.create_file", "Create file",
-				"Creates a new UTF-8 text file in the sandbox. Fails if the file already exists.", RiskLevel.WRITE);
+				"Creates a new UTF-8 text file in the sandbox. Fails if the file already exists.", RiskLevel.WRITE).requiring(FsScopes.WRITE);
 	}
 
 	@Override

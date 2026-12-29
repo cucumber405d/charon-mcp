@@ -15,6 +15,9 @@ Commands to build, run and try Charon.
 
 The jar is `charon-server/target/charon-server-0.3.0-SNAPSHOT.jar`.
 
+The module `charon-e2e` starts the jar and tests it with the MCP Java SDK and the MCP Inspector; the Inspector test needs
+Node.js and is skipped without it. For a faster build without these tests: `./mvnw verify -pl '!charon-e2e'`.
+
 Besides unit tests the build runs the Cucumber scenarios, the architecture rules (ArchUnit), the MCP schema contract
 test and a JaCoCo coverage gate. Reports:
 
@@ -23,6 +26,7 @@ test and a JaCoCo coverage gate. Reports:
 | Test results | `charon-*/target/surefire-reports/` |
 | Coverage | `charon-mcp-core/target/site/jacoco/index.html`, `charon-server/target/site/jacoco/index.html` |
 | Cucumber | `charon-server/target/cucumber/*.html` |
+| E2E | `charon-e2e/target/failsafe-reports/` |
 
 ## Run
 
@@ -49,10 +53,13 @@ All settings are in `charon-server/src/main/resources/application.yml`; the impo
 |---|---|---|
 | `MCP_SANDBOX_ROOT` | `./data/sandbox` | Directory the file tools work in (must exist) |
 | `MCP_PROMPTS_DIR` | `./docs/prompts` | Directory with YAML prompt templates |
+| `MCP_PUBLIC_URL` | `http://localhost:8080` | Address under which clients reach the server, without a path; OAuth tokens name it |
 | `MCP_ALLOWED_ORIGINS` | MCP Inspector on `localhost:6274` | Web pages that may call `/mcp` (comma-separated); other origins get `403` |
 | `MCP_AUTH_MODE` | `none` | `none`, `api-key` or `oauth` |
 | `MCP_API_KEY` | — | Single API key (mode `api-key`) |
 | `MCP_API_KEYS` | — | Several API keys, comma-separated (mode `api-key`) |
+| `MCP_API_KEY_SCOPES` | `*` (all) | What callers with an API key may do, e.g. `files:read` (mode `api-key`) |
+| `MCP_JWT_KEY_FILE` | `./data/keys/jwt-signing.json` | Key that signs the tokens, created if missing; keep it secret (mode `oauth`) |
 | `MCP_USER_NAME` | `mcp-user` | Login for the OAuth flow (mode `oauth`) |
 | `MCP_USER_PASSWORD` | `change-me` | Password for that login: set your own |
 
@@ -109,7 +116,8 @@ curl -s -X POST http://localhost:8080/mcp \
   -d '{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"curl","version":"1"}}}'
 ```
 
-Without a key or with a wrong one the answer is `401`.
+Without a key or with a wrong one the answer is `401`. With `MCP_API_KEY_SCOPES=files:read` the key can read files, but
+not change them.
 
 **`oauth`**: Charon is its own OAuth 2.1 authorization server. A client gets a JWT through the authorization code
 flow with PKCE (login form at `/login`) and sends it as a Bearer token. Discovery:
@@ -118,13 +126,16 @@ flow with PKCE (login form at `/login`) and sends it as a Bearer token. Discover
 - `http://localhost:8080/.well-known/oauth-protected-resource`
 
 The registered public client is `mcp-inspector` with the redirect URIs `http://localhost:6274/oauth/callback` and
-`.../callback/debug`, scopes `openid`, `profile`, `mcp`.
+`.../callback/debug` (`mcp.auth.oauth.redirect-uris`), scopes `openid`, `profile`, `mcp`, `files:read`, `files:write`. After the
+login a consent page asks which of the requested scopes the client gets. A call without the needed scope is answered
+with `403`.
 
 ```bash
 MCP_AUTH_MODE=oauth MCP_USER_PASSWORD=my-password java -jar charon-server/target/charon-server-0.3.0-SNAPSHOT.jar
 ```
 
-The signing key is generated at start, so tokens become invalid after a restart.
+The signing key is kept in `MCP_JWT_KEY_FILE`, so an access token stays valid across a restart.
+The login and the OAuth endpoints exist only in this mode.
 
 ## Connect a client
 

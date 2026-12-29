@@ -1,13 +1,9 @@
 package de.ibikus.appa.charon.api.tool;
 
-import java.security.Principal;
-import java.util.Optional;
+import de.ibikus.appa.charon.api.caller.Caller;
 
-/** What the engine gives a tool besides its input. All methods may be called from any thread. */
-public interface ToolContext {
-
-	/** The authenticated caller; empty if the server runs without authentication. */
-	Optional<Principal> principal();
+/** What the engine gives a tool besides its input: the caller and the way back to the client. All methods may be called from any thread. */
+public interface ToolContext extends Caller {
 
 	/** Reports progress to the client; does nothing if the client did not ask for it. */
 	ProgressReporter progress();

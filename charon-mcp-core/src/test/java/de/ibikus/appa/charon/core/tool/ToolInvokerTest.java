@@ -32,7 +32,7 @@ class ToolInvokerTest {
 	private static CallToolResult invoke(String arguments, BiFunction<Input, ToolContext, ToolResult<Output>> body) {
 		ToolRegistry registry = new ToolRegistry(List.of(TestTools.tool("t.echo", body)), name -> true,
 				new JsonSchemaGenerator());
-		return new ToolInvoker(registry, MAPPER).invoke("t.echo", (ObjectNode) MAPPER.readTree(arguments),
+		return new ToolInvoker(registry, MAPPER, List.of()).invoke("t.echo", (ObjectNode) MAPPER.readTree(arguments),
 				RequestContext.anonymous());
 	}
 
@@ -107,7 +107,7 @@ class ToolInvokerTest {
 		ToolRegistry registry = new ToolRegistry(
 				List.of(TestTools.create("t.amount", Amount.class, Void.class, (input, context) -> ToolResult.text("ok"))),
 				name -> true, new JsonSchemaGenerator());
-		ToolInvoker invoker = new ToolInvoker(registry, MAPPER);
+		ToolInvoker invoker = new ToolInvoker(registry, MAPPER, List.of());
 
 		CallToolResult result = invoker.invoke("t.amount", MAPPER.createObjectNode().put("value", 99999999999L),
 				RequestContext.anonymous());
@@ -124,7 +124,7 @@ class ToolInvokerTest {
 	void unknownToolIsAProtocolError() {
 		ToolRegistry registry = new ToolRegistry(List.of(), name -> true, new JsonSchemaGenerator());
 
-		assertThatThrownBy(() -> new ToolInvoker(registry, MAPPER).invoke("nope", MAPPER.createObjectNode(),
+		assertThatThrownBy(() -> new ToolInvoker(registry, MAPPER, List.of()).invoke("nope", MAPPER.createObjectNode(),
 				RequestContext.anonymous())).isInstanceOf(McpException.class);
 	}
 }

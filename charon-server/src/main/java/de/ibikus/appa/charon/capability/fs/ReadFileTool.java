@@ -32,7 +32,7 @@ class ReadFileTool implements McpTool<ReadFileTool.Input, ReadFileTool.Output> {
 	@Override
 	public ToolDescriptor descriptor() {
 		return new ToolDescriptor("fs.read_file", "Read file", "Reads a UTF-8 text file from the sandbox.",
-				RiskLevel.READ);
+				RiskLevel.READ).requiring(FsScopes.READ);
 	}
 
 	@Override

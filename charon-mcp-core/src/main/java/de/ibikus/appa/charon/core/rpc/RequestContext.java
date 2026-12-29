@@ -3,6 +3,7 @@ package de.ibikus.appa.charon.core.rpc;
 import java.security.Principal;
 import java.util.Optional;
 
+import de.ibikus.appa.charon.api.caller.Caller;
 import de.ibikus.appa.charon.api.tool.CancellationToken;
 import de.ibikus.appa.charon.api.tool.LogLevel;
 import de.ibikus.appa.charon.api.tool.ProgressReporter;
@@ -15,15 +16,15 @@ import tools.jackson.databind.JsonNode;
 /** What is known about a message besides its content: the caller, the session and the way back to the client. */
 public final class RequestContext implements ToolContext {
 
-	private final Principal principal;
+	private final Caller caller;
 	private final McpSession session;
 	private final MessageSink sink;
 	private final ProgressReporter progress;
 	private final CancellationSource cancellation;
 
-	private RequestContext(Principal principal, McpSession session, MessageSink sink, ProgressReporter progress,
+	private RequestContext(Caller caller, McpSession session, MessageSink sink, ProgressReporter progress,
 			CancellationSource cancellation) {
-		this.principal = principal;
+		this.caller = caller;
 		this.session = session;
 		this.sink = sink;
 		this.progress = progress;
@@ -31,28 +32,32 @@ public final class RequestContext implements ToolContext {
 	}
 
 	/**
-	 * @param principal {@code null} without authentication
-	 * @param session   {@code null} for {@code initialize}
+	 * @param session {@code null} for {@code initialize}
 	 */
-	public static RequestContext of(Principal principal, McpSession session, MessageSink sink) {
-		return new RequestContext(principal, session, sink, (progress, total, message) -> {
+	public static RequestContext of(Caller caller, McpSession session, MessageSink sink) {
+		return new RequestContext(caller, session, sink, (progress, total, message) -> {
 		}, new CancellationSource());
 	}
 
-	/** Without caller and session. */
+	/** Without authentication and session. */
 	public static RequestContext anonymous() {
-		return of(null, null, MessageSink.NONE);
+		return of(Caller.UNRESTRICTED, null, MessageSink.NONE);
 	}
 
 	/** @param progressToken {@code null} if the client wants no progress */
 	RequestContext forRequest(JsonNode progressToken, CancellationSource source) {
-		return new RequestContext(principal, session, sink,
+		return new RequestContext(caller, session, sink,
 				progressToken == null ? progress : new ProgressNotifier(progressToken, sink), source);
 	}
 
 	@Override
 	public Optional<Principal> principal() {
-		return Optional.ofNullable(principal);
+		return caller.principal();
+	}
+
+	@Override
+	public boolean hasScope(String scope) {
+		return caller.hasScope(scope);
 	}
 
 	public Optional<McpSession> session() {

@@ -28,7 +28,7 @@ class DeleteFileTool implements McpTool<DeleteFileTool.Input, Void> {
 	@Override
 	public ToolDescriptor descriptor() {
 		return new ToolDescriptor("fs.delete_file", "Delete file", "Deletes a file in the sandbox.",
-				RiskLevel.DESTRUCTIVE);
+				RiskLevel.DESTRUCTIVE).requiring(FsScopes.WRITE);
 	}
 
 	@Override

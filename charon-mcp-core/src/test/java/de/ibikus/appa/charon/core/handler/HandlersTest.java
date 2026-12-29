@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.Test;
@@ -17,6 +18,11 @@ import de.ibikus.appa.charon.api.prompt.PromptArgument;
 import de.ibikus.appa.charon.api.prompt.PromptDescriptor;
 import de.ibikus.appa.charon.api.prompt.PromptMessage;
 import de.ibikus.appa.charon.api.prompt.PromptProvider;
+import de.ibikus.appa.charon.core.TestTools;
+import de.ibikus.appa.charon.core.session.MessageSink;
+import de.ibikus.appa.charon.api.completion.CompletionRequest;
+import de.ibikus.appa.charon.api.completion.CompletionProvider;
+import de.ibikus.appa.charon.api.caller.Caller;
 import de.ibikus.appa.charon.api.prompt.PromptResult;
 import de.ibikus.appa.charon.api.resource.ResourceDescriptor;
 import de.ibikus.appa.charon.api.resource.ResourceProvider;
@@ -62,7 +68,7 @@ class HandlersTest {
 			}
 
 			@Override
-			public Optional<PromptResult> get(String name, Map<String, String> arguments) {
+			public Optional<PromptResult> get(String name, Map<String, String> arguments, Caller caller) {
 				return name.equals("p")
 						? Optional.of(new PromptResult(null, List.of(
 								new PromptMessage(PromptMessage.Role.USER, Content.text(text + arguments.get("who"))))))
@@ -98,6 +104,62 @@ class HandlersTest {
 				.isInstanceOfSatisfying(McpException.class, e -> assertThat(e.code()).isEqualTo(-32002));
 		assertThatThrownBy(() -> call(handler, "{\"uri\":5}"))
 				.isInstanceOfSatisfying(McpException.class, e -> assertThat(e.code()).isEqualTo(-32602));
+	}
+
+	@Test
+	void withoutTheScopeResourcesAreNeitherListedNorReadNorCompleted() {
+		ResourceRegistry registry = new ResourceRegistry(List.of(provider("open://"), scoped(provider("x://"))));
+		CompletionProvider completion = new CompletionProvider() {
+			@Override
+			public List<String> complete(CompletionRequest request) {
+				return List.of("secret name");
+			}
+
+			@Override
+			public Set<String> requiredScopes() {
+				return Set.of("x:read");
+			}
+		};
+		CompleteHandler complete = new CompleteHandler(List.of(completion),
+				new PromptRegistry(List.of(prompts(""))), registry);
+		String request = "{\"ref\":{\"type\":\"ref/prompt\",\"name\":\"p\"},\"argument\":{\"name\":\"a\",\"value\":\"\"}}";
+		RequestContext without = RequestContext.of(TestTools.caller("other"), null, MessageSink.NONE);
+		RequestContext with = RequestContext.of(TestTools.caller("x:read"), null, MessageSink.NONE);
+
+		assertThat(registry.scopes()).containsExactly("x:read");
+		assertThat(registry.list(without)).extracting(ResourceDescriptor::uri).containsExactly("open://b", "open://a");
+		assertThat(registry.list(with)).hasSize(4);
+		assertThatThrownBy(() -> registry.read("x://a", without)).isInstanceOfSatisfying(McpException.class,
+				e -> assertThat(e.code()).isEqualTo(McpException.INSUFFICIENT_SCOPE));
+		assertThat(registry.read("x://a", with)).hasSize(1);
+		assertThat(MAPPER.valueToTree(complete.handle((ObjectNode) MAPPER.readTree(request), without))
+				.at("/completion/total").asInt()).isZero();
+		assertThat(MAPPER.valueToTree(complete.handle((ObjectNode) MAPPER.readTree(request), with))
+				.at("/completion/total").asInt()).isEqualTo(1);
+	}
+
+	private static ResourceProvider scoped(ResourceProvider provider) {
+		return new ResourceProvider() {
+			@Override
+			public String uriPrefix() {
+				return provider.uriPrefix();
+			}
+
+			@Override
+			public Set<String> requiredScopes() {
+				return Set.of("x:read");
+			}
+
+			@Override
+			public List<ResourceDescriptor> list() {
+				return provider.list();
+			}
+
+			@Override
+			public List<ResourceContents> read(String uri) {
+				return provider.read(uri);
+			}
+		};
 	}
 
 	@Test

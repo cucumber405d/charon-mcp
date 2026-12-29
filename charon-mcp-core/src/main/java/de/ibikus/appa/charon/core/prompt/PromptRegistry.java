@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import de.ibikus.appa.charon.api.caller.Caller;
 import de.ibikus.appa.charon.api.error.McpException;
 import de.ibikus.appa.charon.api.prompt.PromptDescriptor;
 import de.ibikus.appa.charon.api.prompt.PromptProvider;
@@ -37,8 +38,8 @@ public final class PromptRegistry {
 	}
 
 	/** @throws McpException invalid params if no provider has the prompt */
-	public PromptResult get(String name, Map<String, String> arguments) {
-		return providers.stream().map(provider -> provider.get(name, arguments)).flatMap(Optional::stream).findFirst()
-				.orElseThrow(() -> McpException.invalidParams("Unknown prompt: " + name));
+	public PromptResult get(String name, Map<String, String> arguments, Caller caller) {
+		return providers.stream().map(provider -> provider.get(name, arguments, caller)).flatMap(Optional::stream)
+				.findFirst().orElseThrow(() -> McpException.invalidParams("Unknown prompt: " + name));
 	}
 }

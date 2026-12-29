@@ -34,7 +34,7 @@ class ListResourcesTool implements McpTool<ListResourcesTool.Input, ListResource
 	@Override
 	public ToolDescriptor descriptor() {
 		return new ToolDescriptor("fs.list_resources", "List resources",
-				"Lists the entries of one sandbox directory as MCP resources with their URIs.", RiskLevel.READ);
+				"Lists the entries of one sandbox directory as MCP resources with their URIs.", RiskLevel.READ).requiring(FsScopes.READ);
 	}
 
 	@Override

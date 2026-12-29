@@ -48,8 +48,8 @@ public final class CompleteHandler implements McpMethodHandler {
 		}
 		CompletionRequest request = new CompletionRequest(reference, Params.requiredString(argument, "name"), value,
 				Params.strings(Params.optionalObject(params, "context"), "arguments"));
-		List<String> values = providers.stream().flatMap(provider -> provider.complete(request).stream()).distinct()
-				.toList();
+		List<String> values = providers.stream().filter(provider -> context.hasScopes(provider.requiredScopes()))
+				.flatMap(provider -> provider.complete(request).stream()).distinct().toList();
 		return new Result(new Completion(values.stream().limit(MAX_VALUES).toList(), values.size(),
 				values.size() > MAX_VALUES));
 	}

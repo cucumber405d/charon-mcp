@@ -4,8 +4,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
-import java.util.function.Supplier;
 
+import de.ibikus.appa.charon.api.caller.Caller;
 import de.ibikus.appa.charon.api.prompt.PromptDescriptor;
 import de.ibikus.appa.charon.api.resource.ResourceDescriptor;
 import de.ibikus.appa.charon.api.resource.ResourceTemplate;
@@ -24,11 +24,11 @@ public final class ListHandler<T> implements McpMethodHandler {
 
 	private final String method;
 	private final String property;
-	private final Supplier<List<T>> items;
+	private final Function<Caller, List<T>> items;
 	private final Function<T, String> key;
 	private final Paginator paginator;
 
-	private ListHandler(String method, String property, Supplier<List<T>> items, Function<T, String> key,
+	private ListHandler(String method, String property, Function<Caller, List<T>> items, Function<T, String> key,
 			Paginator paginator) {
 		this.method = method;
 		this.property = property;
@@ -38,7 +38,7 @@ public final class ListHandler<T> implements McpMethodHandler {
 	}
 
 	public static McpMethodHandler tools(ToolRegistry registry, Paginator paginator) {
-		return new ListHandler<>("tools/list", "tools", registry::definitions, ToolDefinition::name, paginator);
+		return new ListHandler<>("tools/list", "tools", caller -> registry.definitions(), ToolDefinition::name, paginator);
 	}
 
 	public static McpMethodHandler resources(ResourceRegistry registry, Paginator paginator) {
@@ -46,12 +46,12 @@ public final class ListHandler<T> implements McpMethodHandler {
 	}
 
 	public static McpMethodHandler resourceTemplates(ResourceRegistry registry, Paginator paginator) {
-		return new ListHandler<>("resources/templates/list", "resourceTemplates", registry::templates,
+		return new ListHandler<>("resources/templates/list", "resourceTemplates", caller -> registry.templates(),
 				ResourceTemplate::uriTemplate, paginator);
 	}
 
 	public static McpMethodHandler prompts(PromptRegistry registry, Paginator paginator) {
-		return new ListHandler<>("prompts/list", "prompts", registry::list, PromptDescriptor::name, paginator);
+		return new ListHandler<>("prompts/list", "prompts", caller -> registry.list(), PromptDescriptor::name, paginator);
 	}
 
 	@Override
@@ -61,7 +61,7 @@ public final class ListHandler<T> implements McpMethodHandler {
 
 	@Override
 	public Object handle(ObjectNode params, RequestContext context) {
-		Paginator.Page<T> page = paginator.page(items.get(), key, Params.optionalString(params, "cursor"));
+		Paginator.Page<T> page = paginator.page(items.apply(context), key, Params.optionalString(params, "cursor"));
 		Map<String, Object> result = new LinkedHashMap<>();
 		result.put(property, page.items());
 		if (page.nextCursor() != null) {

@@ -1,6 +1,7 @@
 package de.ibikus.appa.charon.api.resource;
 
 import java.util.List;
+import java.util.Set;
 
 import de.ibikus.appa.charon.api.content.ResourceContents;
 
@@ -9,6 +10,14 @@ public interface ResourceProvider {
 
 	/** The part all URIs of this provider start with, e.g. {@code mcp://fs/}. */
 	String uriPrefix();
+
+	/**
+	 * Scopes a caller needs to read these resources. Without them the resources are not listed either, because
+	 * their names are data too.
+	 */
+	default Set<String> requiredScopes() {
+		return Set.of();
+	}
 
 	/** The resources the client can discover with {@code resources/list}, in any order. */
 	List<ResourceDescriptor> list();

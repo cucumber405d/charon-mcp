@@ -1,7 +1,10 @@
 package de.ibikus.appa.charon.core.resource;
 
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
+import de.ibikus.appa.charon.api.caller.Caller;
 import de.ibikus.appa.charon.api.content.ResourceContents;
 import de.ibikus.appa.charon.api.error.McpException;
 import de.ibikus.appa.charon.api.resource.ResourceDescriptor;
@@ -29,16 +32,29 @@ public final class ResourceRegistry {
 		return providers.isEmpty();
 	}
 
-	public List<ResourceDescriptor> list() {
-		return providers.stream().flatMap(provider -> provider.list().stream()).toList();
+	/** The scopes the resources require. */
+	public Set<String> scopes() {
+		return providers.stream().flatMap(provider -> provider.requiredScopes().stream())
+				.collect(Collectors.toUnmodifiableSet());
+	}
+
+	/** The resources this caller may read. */
+	public List<ResourceDescriptor> list(Caller caller) {
+		return providers.stream().filter(provider -> caller.hasScopes(provider.requiredScopes()))
+				.flatMap(provider -> provider.list().stream()).toList();
 	}
 
 	public List<ResourceTemplate> templates() {
 		return providers.stream().flatMap(provider -> provider.templates().stream()).toList();
 	}
 
-	public List<ResourceContents> read(String uri) {
-		return providers.stream().filter(provider -> uri.startsWith(provider.uriPrefix())).findFirst()
-				.orElseThrow(() -> McpException.resourceNotFound(uri)).read(uri);
+	/** @throws McpException if there is no such resource or the caller lacks a scope */
+	public List<ResourceContents> read(String uri, Caller caller) {
+		ResourceProvider provider = providers.stream().filter(p -> uri.startsWith(p.uriPrefix())).findFirst()
+				.orElseThrow(() -> McpException.resourceNotFound(uri));
+		if (!caller.hasScopes(provider.requiredScopes())) {
+			throw McpException.insufficientScope(provider.requiredScopes());
+		}
+		return provider.read(uri);
 	}
 }
