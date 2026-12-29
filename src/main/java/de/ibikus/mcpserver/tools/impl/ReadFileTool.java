@@ -2,11 +2,10 @@ package de.ibikus.mcpserver.tools.impl;
 
 import de.ibikus.mcpserver.tools.FileTool;
 import de.ibikus.mcpserver.tools.ToolRiskLevel;
-import de.ibikus.mcpserver.sandbox.SandboxServiceImpl;
+import de.ibikus.mcpserver.sandbox.SandboxService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-import java.io.IOException;
 
 /**
  * Tool zum Lesen einer UTF-8-Textdatei aus dem Sandbox-Verzeichnis.
@@ -14,10 +13,10 @@ import java.io.IOException;
 @Component
 public class ReadFileTool implements FileTool<ReadFileTool.ReadFileInput> {
 
-	private final SandboxServiceImpl sandboxService;
+	private final SandboxService sandboxService;
 
 	@Autowired
-	public ReadFileTool(SandboxServiceImpl sandboxService) {
+	public ReadFileTool(SandboxService sandboxService) {
 		this.sandboxService = sandboxService;
 	}
 
@@ -38,7 +37,7 @@ public class ReadFileTool implements FileTool<ReadFileTool.ReadFileInput> {
 	
 	@Override
 	public boolean isReadOnly() {
-		return false;
+		return true;
 	}
 
 	@Override

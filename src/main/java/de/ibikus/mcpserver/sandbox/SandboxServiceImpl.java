@@ -1,18 +1,34 @@
 package de.ibikus.mcpserver.sandbox;
 
-import de.ibikus.mcpserver.config.SandboxProperties;
+import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.CodingErrorAction;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.DirectoryStream;
+import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.stream.Collectors;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.*;
-import java.util.ArrayList;
-import java.util.List;
+import de.ibikus.mcpserver.config.SandboxProperties;
 
 /**
- * Service für Dateioperationen innerhalb der Sandbox.
+ * File operations inside the sandbox root.
+ * <p>
+ * Every operation on a file checks the path ({@link SandboxPathResolver}), the file extension against
+ * {@code mcp.sandbox.allowed-extensions} (an empty list allows no files) and the size limit. Messages name
+ * only the client's relative path; server paths and file contents are not logged above DEBUG and never
+ * returned.
  */
 @Service
 public class SandboxServiceImpl implements SandboxService {
@@ -21,126 +37,144 @@ public class SandboxServiceImpl implements SandboxService {
 
 	private final SandboxPathResolver pathResolver;
 	private final long maxFileSizeBytes;
-	private final SandboxProperties sandboxProperties;
-	
+	private final Set<String> allowedExtensions;
+
 	public SandboxServiceImpl(SandboxPathResolver pathResolver, SandboxProperties properties) {
 		this.pathResolver = pathResolver;
-		this.sandboxProperties = properties;
 		this.maxFileSizeBytes = properties.getMaxFileSizeBytes();
+		List<String> extensions = properties.getAllowedExtensions() == null ? List.of() : properties.getAllowedExtensions();
+		this.allowedExtensions = extensions.stream()
+				.map(e -> e.trim().toLowerCase(Locale.ROOT))
+				.map(e -> e.startsWith(".") ? e.substring(1) : e)
+				.collect(Collectors.toUnmodifiableSet());
 	}
 
-	/**
-	 * Listet alle Dateien und Verzeichnisse im angegebenen Sandbox-Pfad auf.
-	 */
+	@Override
 	public List<FileInfo> listFiles(String path) {
-	    Path dir = pathResolver.resolve(path);
-	    log.info("Listing directory: {}", dir);
-
-	    if (!Files.isDirectory(dir)) {
-	        throw new IllegalArgumentException("Path is not a directory: " + dir);
-	    }
-
-	    Path root = sandboxProperties.getRoot().normalize();
-
-	    List<FileInfo> result = new ArrayList<>();
-	    try (DirectoryStream<Path> stream = Files.newDirectoryStream(dir)) {
-	        for (Path entry : stream) {
-	            FileInfo info = FileInfo.fromPath(entry);
-
-	            Path rel = root.relativize(entry.normalize()).normalize();
-	            String relStr = rel.toString().replace('\\', '/');
-
-	            if (info.isDirectory() && !relStr.endsWith("/")) {
-	                relStr = relStr + "/";
-	            }
-
-	            info.setPath(relStr);
-	            result.add(info);
-	        }
-	    } catch (IOException e) {
-	        throw new RuntimeException("Fehler beim Auflisten des Verzeichnisses: " + dir, e);
-	    }
-
-	    return result;
+		Path dir = pathResolver.resolve(path);
+		log.debug("Listing directory: {}", path);
+		if (!Files.isDirectory(dir)) {
+			throw new SandboxFileException("Not a directory: " + path);
+		}
+		Path root = pathResolver.root();
+		List<FileInfo> result = new ArrayList<>();
+		try (DirectoryStream<Path> stream = Files.newDirectoryStream(dir)) {
+			for (Path entry : stream) {
+				FileInfo info = FileInfo.fromPath(entry);
+				String relStr = root.relativize(entry).toString().replace('\\', '/');
+				if (info.isDirectory() && !relStr.endsWith("/")) {
+					relStr = relStr + "/";
+				}
+				info.setPath(relStr);
+				result.add(info);
+			}
+		} catch (IOException e) {
+			throw new SandboxFileException("Could not list directory: " + path, e);
+		}
+		return result;
 	}
 
-
-
-	/**
-	 * Liest den Inhalt einer Datei als UTF-8-String.
-	 */
+	@Override
 	public String readFile(String path) {
-		Path file = pathResolver.resolve(path);
-		log.info("Reading file: {}", file);
+		Path file = resolveFile(path);
+		log.debug("Reading file: {}", path);
+		if (!Files.isRegularFile(file)) {
+			throw new SandboxFileException("File not found: " + path);
+		}
 		try {
-			if (!Files.isRegularFile(file)) {
-			    throw new IllegalArgumentException("Path is not a file: " + file);
-			}
 			long size = Files.size(file);
 			if (size > maxFileSizeBytes) {
-				throw new SecurityException("Datei überschreitet die maximale Größe: " + size);
+				throw new SandboxAccessException("File is larger than the allowed " + maxFileSizeBytes + " bytes: " + path);
 			}
-			return Files.readString(file, StandardCharsets.UTF_8);
+			byte[] bytes = Files.readAllBytes(file);
+			return StandardCharsets.UTF_8.newDecoder()
+					.onMalformedInput(CodingErrorAction.REPORT)
+					.onUnmappableCharacter(CodingErrorAction.REPORT)
+					.decode(ByteBuffer.wrap(bytes))
+					.toString();
+		} catch (CharacterCodingException e) {
+			throw new SandboxFileException("File is not UTF-8 text: " + path, e);
 		} catch (IOException e) {
-			throw new RuntimeException("Fehler beim Lesen der Datei: " + file, e);
+			throw new SandboxFileException("Could not read file: " + path, e);
 		}
 	}
 
-	/**
-	 * Überschreibt eine Datei atomar mit dem angegebenen Inhalt (UTF-8).
-	 */
+	@Override
 	public void writeFile(String path, String content) {
-		Path file = pathResolver.resolve(path);
-		log.info("Writing file: {}", file);
-		byte[] data = content.getBytes(StandardCharsets.UTF_8);
-		if (data.length > maxFileSizeBytes) {
-			throw new SecurityException("Inhalt überschreitet die maximale Dateigröße: " + data.length);
+		Path file = resolveFile(path);
+		log.debug("Writing file: {}", path);
+		if (!Files.isRegularFile(file)) {
+			throw new SandboxFileException("File not found: " + path);
 		}
-		try {
-			Path tempFile = Files.createTempFile(file.getParent(), file.getFileName().toString(), ".tmp");
-			Files.write(tempFile, data, StandardOpenOption.TRUNCATE_EXISTING);
-			Files.move(tempFile, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-		} catch (IOException e) {
-			throw new RuntimeException("Fehler beim Schreiben der Datei: " + file, e);
-		}
+		writeAtomically(path, file, content, true);
 	}
 
-	/**
-	 * Erstellt eine neue Datei atomar mit dem angegebenen Inhalt (UTF-8).
-	 */
+	@Override
 	public void createFile(String path, String content) {
-		Path file = pathResolver.resolve(path);
-		log.info("Creating file: {}", file);
+		Path file = resolveFile(path);
+		log.debug("Creating file: {}", path);
 		if (Files.exists(file)) {
-			throw new IllegalStateException("Datei existiert bereits: " + file);
+			throw new SandboxFileException("File already exists: " + path);
 		}
-		byte[] data = content.getBytes(StandardCharsets.UTF_8);
-		if (data.length > maxFileSizeBytes) {
-			throw new SecurityException("Inhalt überschreitet die maximale Dateigröße: " + data.length);
+		if (file.getParent() == null || !Files.isDirectory(file.getParent())) {
+			throw new SandboxFileException("Parent directory does not exist: " + path);
 		}
-		try {
-			Path tempFile = Files.createTempFile(file.getParent(), file.getFileName().toString(), ".tmp");
-			Files.write(tempFile, data, StandardOpenOption.TRUNCATE_EXISTING);
-			Files.move(tempFile, file, StandardCopyOption.ATOMIC_MOVE);
-		} catch (IOException e) {
-			throw new RuntimeException("Fehler beim Erstellen der Datei: " + file, e);
-		}
+		writeAtomically(path, file, content, false);
 	}
 
-	/**
-	 * Löscht eine Datei.
-	 */
+	@Override
 	public void deleteFile(String path) {
-		Path file = pathResolver.resolve(path);
-		log.info("Deleting file: {}", file);
+		Path file = resolveFile(path);
+		log.debug("Deleting file: {}", path);
+		if (!Files.isRegularFile(file)) {
+			throw new SandboxFileException("File not found: " + path);
+		}
 		try {
-			if (!Files.exists(file)) {
-			    throw new IllegalStateException("Datei existiert nicht: " + file);
-			}
 			Files.delete(file);
 		} catch (IOException e) {
-			throw new RuntimeException("Fehler beim Löschen der Datei: " + file, e);
+			throw new SandboxFileException("Could not delete file: " + path, e);
 		}
 	}
 
+	/** Resolves the path and checks that its extension is on the allow-list. */
+	private Path resolveFile(String path) {
+		Path file = pathResolver.resolve(path);
+		String name = file.getFileName() == null ? "" : file.getFileName().toString();
+		int dot = name.lastIndexOf('.');
+		String extension = dot < 0 ? "" : name.substring(dot + 1).toLowerCase(Locale.ROOT);
+		if (extension.isEmpty() || !allowedExtensions.contains(extension)) {
+			throw new SandboxAccessException("File type is not allowed: " + path);
+		}
+		return file;
+	}
+
+	private void writeAtomically(String path, Path file, String content, boolean replace) {
+		byte[] data = (content == null ? "" : content).getBytes(StandardCharsets.UTF_8);
+		if (data.length > maxFileSizeBytes) {
+			throw new SandboxAccessException("Content is larger than the allowed " + maxFileSizeBytes + " bytes: " + path);
+		}
+		Path tempFile = null;
+		try {
+			tempFile = Files.createTempFile(file.getParent(), ".charon-", ".tmp");
+			Files.write(tempFile, data);
+			if (replace) {
+				Files.move(tempFile, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+			} else {
+				Files.move(tempFile, file, StandardCopyOption.ATOMIC_MOVE);
+			}
+			tempFile = null;
+		} catch (FileAlreadyExistsException e) {
+			throw new SandboxFileException("File already exists: " + path, e);
+		} catch (IOException e) {
+			throw new SandboxFileException("Could not write file: " + path, e);
+		} finally {
+			if (tempFile != null) {
+				try {
+					Files.deleteIfExists(tempFile);
+				} catch (IOException ignore) {
+					// best effort
+				}
+			}
+		}
+	}
 }

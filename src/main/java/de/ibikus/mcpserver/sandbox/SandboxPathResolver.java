@@ -1,76 +1,83 @@
 package de.ibikus.mcpserver.sandbox;
 
-import de.ibikus.mcpserver.config.SandboxProperties;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 
 import org.springframework.stereotype.Component;
 
+import de.ibikus.mcpserver.config.SandboxProperties;
+
 /**
- * Komponente zur sicheren Auflösung von Pfaden innerhalb des
- * Sandbox-Verzeichnisses.
+ * Turns a client-supplied relative path into a real path inside the sandbox root.
  * <p>
- * Diese Klasse stellt eine Methode bereit, um einen relativen Pfad sicher gegen
- * das konfigurierte Sandbox-Wurzelverzeichnis aufzulösen. Dabei werden folgende
- * Regeln beachtet:
- * <ul>
- * <li>Der Pfad wird gegen das Sandbox-Root-Verzeichnis aufgelöst.</li>
- * <li>Der resultierende Pfad wird normalisiert.</li>
- * <li>Absolute Pfade werden abgelehnt.</li>
- * <li>Pfade, die außerhalb des Sandbox-Verzeichnisses liegen (z.B. durch
- * Pfad-Traversal), werden abgelehnt.</li>
- * <li>Bei Regelverstößen wird eine {@link SecurityException} geworfen.</li>
- * </ul>
+ * Checks, in this order:
+ * <ol>
+ * <li>the path is relative and lexically stays inside the root ({@code ..} is resolved first);</li>
+ * <li>after resolving symbolic links, the real path still lies inside the real root. For a path that does
+ * not exist yet (a new file) the nearest existing ancestor is checked, so a symlinked directory cannot be
+ * used to create files outside the sandbox. Dangling links are rejected.</li>
+ * </ol>
+ * The returned path is built from real paths, so later file operations do not follow a link out of the
+ * sandbox. A link that is swapped between this check and the file operation (TOCTOU) is not covered; the
+ * sandbox root should not be writable by other users.
  */
 @Component
 public class SandboxPathResolver {
+
 	private final SandboxProperties sandboxProperties;
 
-	/**
-	 * Erstellt einen neuen SandboxPathResolver mit den angegebenen
-	 * Sandbox-Eigenschaften.
-	 *
-	 * @param sandboxProperties die Konfigurationseigenschaften der Sandbox
-	 */
 	public SandboxPathResolver(SandboxProperties sandboxProperties) {
 		this.sandboxProperties = sandboxProperties;
 	}
 
-	/**
-	 * Löst den angegebenen relativen Pfad gegen das Sandbox-Wurzelverzeichnis auf.
-	 * <p>
-	 * Der Pfad wird normalisiert und überprüft, ob er innerhalb des
-	 * Sandbox-Verzeichnisses bleibt. Absolute Pfade oder Pfade, die außerhalb der
-	 * Sandbox liegen, führen zu einer SecurityException.
-	 *
-	 * @param relativePath der relative Pfad innerhalb der Sandbox
-	 * @return der aufgelöste und normalisierte Pfad innerhalb der Sandbox
-	 * @throws SecurityException wenn der Pfad absolut ist oder außerhalb der
-	 *                           Sandbox liegt
-	 */
-	public Path resolve(String relativePath) {
+	/** The real (absolute, symlink-free) path of the sandbox root. */
+	public Path root() {
+		Path configured = sandboxProperties.getRoot().toAbsolutePath().normalize();
+		try {
+			return configured.toRealPath();
+		} catch (IOException e) {
+			throw new IllegalStateException("Sandbox root does not exist or is not accessible: " + configured, e);
+		}
+	}
 
+	public Path resolve(String relativePath) {
 		if (relativePath == null || relativePath.isBlank()) {
 			throw new IllegalArgumentException("Path must not be null or empty");
 		}
-
-		// Проверка ВХОДНОГО пути
-		Path inputPath = Paths.get(relativePath);
-
-		if (inputPath.isAbsolute()) {
-			throw new SecurityException("Absolute paths are not allowed: " + relativePath);
+		Path inputPath;
+		try {
+			inputPath = Path.of(relativePath);
+		} catch (InvalidPathException e) {
+			throw new SandboxAccessException("Invalid path: " + relativePath);
+		}
+		if (inputPath.isAbsolute() || inputPath.getRoot() != null) {
+			throw new SandboxAccessException("Absolute paths are not allowed: " + relativePath);
 		}
 
-		Path rootPath = sandboxProperties.getRoot().toAbsolutePath().normalize();
-
-		// Разрешаем путь относительно sandbox root
-		Path resolvedPath = rootPath.resolve(inputPath).normalize();
-
-		// Защита от path traversal
-		if (!resolvedPath.startsWith(rootPath)) {
-			throw new SecurityException("Path traversal outside the sandbox is not allowed: " + relativePath);
+		Path root = root();
+		Path candidate = root.resolve(inputPath).normalize();
+		if (!candidate.startsWith(root)) {
+			throw new SandboxAccessException("Path is outside the sandbox: " + relativePath);
 		}
 
-		return resolvedPath;
+		// Nearest part of the path that exists (the path itself, or the closest existing parent directory)
+		Path existing = candidate;
+		while (!Files.exists(existing, LinkOption.NOFOLLOW_LINKS)) {
+			existing = existing.getParent();
+		}
+		Path realExisting;
+		try {
+			realExisting = existing.toRealPath();
+		} catch (IOException e) {
+			// a dangling symbolic link: its target does not exist
+			throw new SandboxAccessException("Path cannot be resolved inside the sandbox: " + relativePath);
+		}
+		if (!realExisting.startsWith(root)) {
+			throw new SandboxAccessException("Path is outside the sandbox: " + relativePath);
+		}
+		return realExisting.resolve(existing.relativize(candidate)).normalize();
 	}
 }

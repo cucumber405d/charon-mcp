@@ -6,7 +6,6 @@ import de.ibikus.mcpserver.dto.ResourceDto;
 import de.ibikus.mcpserver.sandbox.FileInfo;
 import de.ibikus.mcpserver.sandbox.SandboxService;
 
-import java.io.IOException;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -25,11 +24,7 @@ public class ResourceService {
 	 * MCP: resources/list
 	 */
 	public List<ResourceDto> listResources(String path) {
-		try {
-			return sandboxService.listFiles(path).stream().map(this::toResourceDto).toList();
-		} catch (IOException e) {
-			 throw new RuntimeException(e);
-		}
+		return sandboxService.listFiles(path).stream().map(this::toResourceDto).toList();
 	}
 
 	/**
@@ -38,12 +33,7 @@ public class ResourceService {
 	public String readAsText(String uri) {
 		// ожидаем uri вида: mcp://fs/a.txt
 		String path = normalizeFsUri(uri);
-		try {
-			return sandboxService.readFile(path);
-		} catch (IOException e) {
-			e.printStackTrace();
-			return null;
-		}
+		return sandboxService.readFile(path);
 	}
 	
 	public String readDbAsText(String uri) {

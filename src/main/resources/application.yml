@@ -19,7 +19,7 @@ management:
 logging:
   level:
     root: INFO
-    "[de.ibikus.mcpserver]": DEBUG
+    "[de.ibikus.mcpserver]": INFO
 
 mcp:
   sandbox:
