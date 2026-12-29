@@ -68,6 +68,14 @@ class MailAutoConfigurationTest {
 	}
 
 	@Test
+	void settingsArePrintedWithoutPasswords() {
+		on.withPropertyValues("charon.capabilities.mail.imap.password=secret-imap",
+				"charon.capabilities.mail.send.smtp.password=secret-smtp").run(context -> assertThat(
+						context.getBean(MailProperties.class).toString()).contains("localhost", "INBOX")
+						.doesNotContain("secret"));
+	}
+
+	@Test
 	void anotherImplementationNeedsNoServer() {
 		MailboxReader mailbox = mock(MailboxReader.class);
 		when(mailbox.folders()).thenReturn(List.of("All"));

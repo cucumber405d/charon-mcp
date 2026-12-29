@@ -41,5 +41,18 @@ public record DbProperties(@DefaultValue("false") boolean enabled, String url, S
 	 */
 	public record Write(@DefaultValue("false") boolean enabled, String username, String password,
 			@DefaultValue("100") int maxRows) {
+
+		/** Without the password. */
+		@Override
+		public String toString() {
+			return "Write[enabled=" + enabled + ", username=" + username + ", maxRows=" + maxRows + "]";
+		}
+	}
+
+	/** Without the password, and without the URL, which may contain one. */
+	@Override
+	public String toString() {
+		return "DbProperties[enabled=" + enabled + ", username=" + username + ", schemas=" + schemas + ", write=" + write
+				+ "]";
 	}
 }

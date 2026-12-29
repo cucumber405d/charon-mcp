@@ -49,6 +49,18 @@ class DbAutoConfigurationTest {
 	}
 
 	@Test
+	void settingsArePrintedWithoutPasswords() {
+		runner.withPropertyValues("charon.capabilities.db.enabled=true",
+				"charon.capabilities.db.url=jdbc:postgresql://localhost:1/none?password=secret-url",
+				"charon.capabilities.db.password=secret-read", "charon.capabilities.db.write.password=secret-write")
+				.run(context -> {
+					DbProperties properties = context.getBean(DbProperties.class);
+					assertThat(properties.toString()).contains("enabled=true", "public").doesNotContain("secret");
+					assertThat(properties.write().toString()).contains("enabled=false").doesNotContain("secret");
+				});
+	}
+
+	@Test
 	void otherDatabasesAreRefused() {
 		runner.withPropertyValues("charon.capabilities.db.enabled=true", "charon.capabilities.db.url=jdbc:mysql://x/y")
 				.run(context -> assertThat(context).hasFailed());

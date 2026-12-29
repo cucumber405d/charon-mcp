@@ -11,7 +11,7 @@
 
 	<artifactId>charon-capability-db</artifactId>
 	<name>Charon Capability Database</name>
-	<description>Read-only access to PostgreSQL with a catalog that explains the data</description>
+	<description>Access to PostgreSQL, writing only if enabled, with a catalog that explains the data</description>
 
 	<properties>
 		<!-- Low, because without Docker the tests against PostgreSQL are skipped; with them it is above 90 % -->
