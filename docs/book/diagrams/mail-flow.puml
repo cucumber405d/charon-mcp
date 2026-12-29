@@ -1,0 +1,23 @@
+@startuml
+left to right direction
+skinparam defaultTextAlignment center
+skinparam rectangle {
+  BackgroundColor #E8F0F3
+  BorderColor #17414F
+}
+rectangle "Модель" as M #FFF7E0
+rectangle "mail.search\nmail.read" as R
+rectangle "mail.create_draft" as D
+rectangle "mail.send" as S
+rectangle "Согласие\nчеловека" as H #FFF7E0
+rectangle "Разрешённый\nполучатель?" as W
+rectangle "Почтовый\nсервер" as P #FFF7E0
+M --> R
+M --> D
+M --> H
+H --> S
+S --> W
+R --> P : IMAP
+D --> P : IMAP
+W --> P : SMTP
+@enduml

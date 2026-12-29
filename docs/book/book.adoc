@@ -6,7 +6,7 @@ Dmitry Ibikus
 :repository: https://github.com/cucumber405d/charon-mcp
 :source-revision: v1.0.0-rc.1
 :toc:
-:toclevels: 3
+:toclevels: 2
 :toc-title: Содержание
 :imagesdir: build/images
 :sectnums:
@@ -24,6 +24,181 @@ Dmitry Ibikus
 :rouge-style: charon
 :pdf-theme: book
 :pdf-themesdir: theme
-:chapter-number: 15
+:src: {repository}/blob/{source-revision}
+:partnums:
+:part-signifier: Часть
+:part-refsig: часть
+:appendix-caption: Приложение
+:appendix-refsig: приложение
+include::links.adoc[]
+
+include::chapters/01-about.adoc[]
+
+= Задача
+
+[partintro]
+--
+Кому и зачем нужен сервер и что он обязан уметь.
+
+* num:domain[Глава]: человек, модель, клиент и сервер.
+* num:requirements[Глава]: кто пользуется Charon и чего от него ждёт.
+--
+
+include::chapters/02-domain.adoc[]
+
+include::chapters/03-requirements.adoc[]
+
+= Проектирование
+
+[partintro]
+--
+Как устроен сервер и почему он устроен именно так.
+
+* num:architecture[Глава]: части системы и связи между ними.
+* num:decisions[Глава]: выбор, который дорого менять.
+* num:protocol[Глава]: сообщения MCP и два поколения протокола.
+* num:data[Глава]: что хранит сервер и что лежит в базе мастерской.
+* num:contract[Глава]: запросы, ответы и их описание в OpenAPI.
+* num:security[Глава]: преграды на пути к данным.
+--
+
+include::chapters/04-architecture.adoc[]
+
+include::chapters/05-decisions.adoc[]
+
+include::chapters/06-protocol.adoc[]
+
+include::chapters/07-data.adoc[]
+
+include::chapters/08-contract.adoc[]
+
+include::chapters/09-security.adoc[]
+
+= Окружение
+
+[partintro]
+--
+Как получить работающий сервер из исходного кода.
+
+* num:build[Глава]: модули, версии библиотек и команда сборки.
+* num:local[Глава]: запуск программы Java и запуск в контейнерах.
+--
+
+include::chapters/10-build.adoc[]
+
+include::chapters/11-local.adoc[]
+
+= Разработка
+
+[partintro]
+--
+Как работает код: от границы модулей до проверок качества.
+
+* num:spi[Глава]: интерфейсы, через которые подключаются возможности.
+* num:core[Глава]: разбор сообщений, реестры и схемы.
+* num:pipeline[Глава]: шаги вокруг каждого вызова инструмента.
+* num:transport[Глава]: HTTP, сессии и потоки событий.
+* num:approval[Глава]: вопрос перед опасным вызовом.
+* num:spring[Глава]: автоконфигурация и настройки.
+* num:authentication[Глава]: ключи API и OAuth.
+* num:files[Глава]: границы каталогов и запись файлов.
+* num:db-guard[Глава]: проверка запросов SQL и скрытие личных данных.
+* num:db-meaning[Глава]: описание базы, понятное модели.
+* num:mail[Глава]: чтение, черновики и отправка.
+* num:prompts[Глава]: заготовки разговоров.
+* num:tests[Глава]: пять уровней проверки.
+* num:quality[Глава]: правила архитектуры и покрытие.
+--
+
+include::chapters/12-spi.adoc[]
+
+include::chapters/13-core.adoc[]
+
+include::chapters/14-pipeline.adoc[]
+
+include::chapters/15-transport.adoc[]
 
 include::chapters/16-approval.adoc[]
+
+include::chapters/17-spring.adoc[]
+
+include::chapters/18-authentication.adoc[]
+
+include::chapters/19-files.adoc[]
+
+include::chapters/20-db-guard.adoc[]
+
+include::chapters/21-db-meaning.adoc[]
+
+include::chapters/22-mail.adoc[]
+
+include::chapters/23-prompts.adoc[]
+
+include::chapters/24-tests.adoc[]
+
+include::chapters/25-quality.adoc[]
+
+= Поставка
+
+[partintro]
+--
+Как изменение в коде становится версией, которую можно установить.
+
+* num:ci[Глава]: проверка каждого изменения.
+* num:containers[Глава]: образ сервера.
+* num:release[Глава]: от тега до публикации.
+--
+
+include::chapters/26-ci.adoc[]
+
+include::chapters/27-containers.adoc[]
+
+include::chapters/28-release.adoc[]
+
+= Эксплуатация
+
+[partintro]
+--
+Как сервер работает с настоящими данными и пользователями.
+
+* num:deployment[Глава]: настройки, шифрование и права.
+* num:state[Глава]: что сервер помнит и как поставить второй экземпляр.
+--
+
+include::chapters/29-deployment.adoc[]
+
+include::chapters/30-state.adoc[]
+
+= Наблюдаемость и поддержка
+
+[partintro]
+--
+Как увидеть, что происходит на сервере, и найти причину сбоя.
+
+* num:observability[Глава]: четыре вида сигналов.
+* num:failures[Глава]: порядок поиска и коды ошибок.
+--
+
+include::chapters/31-observability.adoc[]
+
+include::chapters/32-failures.adoc[]
+
+= Развитие
+
+[partintro]
+--
+Чего сервер не умеет и что проект намерен добавить.
+
+* num:limits[Глава]: известные границы и их следствия.
+* num:directions[Глава]: пять направлений и место для них в коде.
+--
+
+include::chapters/33-limits.adoc[]
+
+include::chapters/34-directions.adoc[]
+
+include::chapters/91-index-components.adoc[]
+
+include::chapters/92-index-env.adoc[]
+
+include::chapters/90-index-terms.adoc[]

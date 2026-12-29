@@ -1,0 +1,224 @@
+[appendix#index-env]
+== Переменные окружения
+
+Прочерк означает, что значения по умолчанию нет.
+
+[#tab-index-env-general]
+.Общие настройки
+[cols="6,5,6,2",options="header"]
+|===
+|Переменная |По умолчанию |Назначение |Глава
+
+|`MCP_PUBLIC_URL`
+|`+http://localhost:8080+`
+|Адрес, который видят клиенты
+|num:deployment[]
+
+|`MCP_ALLOWED_ORIGINS`
+|Адреса MCP Inspector
+|Страницы, которым разрешён `/mcp`
+|num:transport[]
+
+|`MCP_MANAGEMENT_PORT`
+|`8081`
+|Служебный порт
+|num:observability[]
+
+|`MCP_MANAGEMENT_ADDRESS`
+|`127.0.0.1`
+|Адрес служебного порта
+|num:deployment[]
+
+|`MCP_PROMPTS_DIR`
+|`./docs/prompts`
+|Каталог промптов
+|num:prompts[]
+
+|`MCP_SANDBOX_ROOT`
+|`./data/sandbox`
+|Каталог корня `sandbox`
+|num:files[]
+
+|`MCP_API_DOCS_ENABLED`
+|`false`
+|Страница Swagger UI
+|num:contract[]
+
+|`MCP_APPROVAL_RISKS`
+|`DESTRUCTIVE`
+|Уровни риска, требующие согласия
+|num:approval[]
+
+|`MCP_APPROVAL_TOOLS`
+|—
+|Другие инструменты, требующие согласия
+|num:approval[]
+|===
+
+[#tab-index-env-auth]
+.Вход
+[cols="6,5,6,2",options="header"]
+|===
+|Переменная |По умолчанию |Назначение |Глава
+
+|`MCP_AUTH_MODE`
+|`none`
+|Режим: `none`, `api-key`, `oauth`
+|num:security[]
+
+|`MCP_API_KEY`, `MCP_API_KEYS`
+|—
+|Один ключ или несколько
+|num:authentication[]
+
+|`MCP_API_KEY_SCOPES`
+|`+*+`
+|Права всех ключей
+|num:security[]
+
+|`MCP_JWT_KEY_FILE`
+|`./data/keys/jwt-signing.json`
+|Файл ключа подписи
+|num:authentication[]
+
+|`MCP_TRUSTED_CLIENT_HOSTS`
+|—
+|Серверы клиентов без регистрации
+|num:authentication[]
+
+|`MCP_USER_NAME`
+|`mcp-user`
+|Имя для входа `oauth`
+|num:deployment[]
+
+|`MCP_USER_PASSWORD`
+|заменить обязательно
+|Пароль для входа `oauth`
+|num:deployment[]
+|===
+
+[#tab-index-env-db]
+.База данных
+[cols="6,5,6,2",options="header"]
+|===
+|Переменная |По умолчанию |Назначение |Глава
+
+|`MCP_DB_ENABLED`
+|`false`
+|Включает модуль
+|num:db-guard[]
+
+|`MCP_DB_URL`
+|демонстрационная база
+|Адрес базы PostgreSQL
+|num:db-guard[]
+
+|`MCP_DB_USER`, `MCP_DB_PASSWORD`
+|`charon_reader`, —
+|Роль только для чтения
+|num:deployment[]
+
+|`MCP_DB_SCHEMAS`
+|`public`
+|Открытые схемы
+|num:db-meaning[]
+
+|`MCP_DB_CATALOG_DIR`
+|—
+|Каталог с описаниями таблиц
+|num:db-meaning[]
+
+|`MCP_DB_WRITE_ENABLED`
+|`false`
+|Включает `db.execute`
+|num:db-guard[]
+
+|`MCP_DB_WRITE_USER`, `MCP_DB_WRITE_PASSWORD`
+|—
+|Роль для изменений
+|num:db-guard[]
+|===
+
+[#tab-index-env-mail]
+.Почта
+[cols="7,3,6,2",options="header"]
+|===
+|Переменная |По умолчанию |Назначение |Глава
+
+|`MCP_MAIL_ENABLED`
+|`false`
+|Включает модуль
+|num:mail[]
+
+|`MCP_MAIL_IMAP_HOST`, `MCP_MAIL_IMAP_PORT`
+|—, `0`
+|Сервер для чтения; `0` означает обычный порт
+|num:mail[]
+
+|`MCP_MAIL_IMAP_SECURITY`
+|`TLS`
+|`TLS`, `STARTTLS` или `NONE`
+|num:mail[]
+
+|`MCP_MAIL_USER`, `MCP_MAIL_PASSWORD`
+|—
+|Учётная запись почты
+|num:mail[]
+
+|`MCP_MAIL_FOLDERS`
+|`INBOX`
+|Открытые папки
+|num:mail[]
+
+|`MCP_MAIL_FROM`
+|имя учётной записи
+|Отправитель
+|num:mail[]
+
+|`MCP_MAIL_DRAFTS_ENABLED`, `MCP_MAIL_DRAFTS_FOLDER`
+|`false`, `Drafts`
+|Черновики и их папка
+|num:mail[]
+
+|`MCP_MAIL_SEND_ENABLED`
+|`false`
+|Включает отправку
+|num:mail[]
+
+|`MCP_MAIL_SMTP_HOST`, `MCP_MAIL_SMTP_PORT`
+|—, `0`
+|Сервер для отправки
+|num:mail[]
+
+|`MCP_MAIL_SMTP_SECURITY`
+|`TLS`
+|Шифрование при отправке
+|num:mail[]
+
+|`MCP_MAIL_SMTP_USER`, `MCP_MAIL_SMTP_PASSWORD`
+|как для чтения
+|Учётная запись для отправки
+|num:mail[]
+
+|`MCP_MAIL_ALLOWED_RECIPIENTS`
+|—
+|Кому можно писать
+|num:mail[]
+|===
+
+[#tab-index-env-other]
+.Сборка и запуск
+[cols="6,5,6,2",options="header"]
+|===
+|Переменная |По умолчанию |Назначение |Глава
+
+|`CHARON_VERSION`
+|`0.3.0-SNAPSHOT`
+|Версия образа для Compose
+|num:release[]
+
+|`CHARON_TEST_POSTGRES`
+|—
+|Готовый сервер PostgreSQL для тестов
+|num:build[]
+|===

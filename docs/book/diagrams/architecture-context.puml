@@ -1,0 +1,22 @@
+@startuml
+left to right direction
+skinparam defaultTextAlignment center
+skinparam ranksep 60
+skinparam rectangle {
+  BackgroundColor #E8F0F3
+  BorderColor #17414F
+}
+rectangle "Человек" as U #FFF7E0
+rectangle "Клиент MCP" as C
+rectangle "Charon" as S #FFF7E0
+rectangle "Открытые\nкаталоги" as F
+rectangle "PostgreSQL" as D
+rectangle "Почтовый сервер\nIMAP, SMTP" as P
+rectangle "Prometheus,\nOpenTelemetry" as O
+U --> C : спрашивает,\nподтверждает
+C --> S : MCP по HTTP
+S --> F : чтение, запись
+S --> D : чтение; изменения\nвторой ролью
+S --> P : чтение, отправка
+S --> O : метрики, трассы
+@enduml

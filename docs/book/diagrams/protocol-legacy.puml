@@ -1,0 +1,16 @@
+@startuml
+hide footbox
+participant "Клиент" as C
+participant "Charon" as S
+C -> S : POST initialize (ревизия, возможности)
+S --> C : ревизия, возможности, Mcp-Session-Id
+C -> S : POST notifications/initialized
+S --> C : 202
+C -> S : GET: поток для общих сообщений
+note right of S : Поток открыт
+C -> S : POST tools/call, Mcp-Session-Id
+S --> C : прогресс, журнал, результат
+S -> C : resources/updated (в потоке GET)
+C -> S : DELETE
+S --> C : 204, сессия закончена
+@enduml

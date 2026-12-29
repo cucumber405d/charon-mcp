@@ -9,7 +9,9 @@ class SnippetMacro < Asciidoctor::Extensions::BlockMacroProcessor
   # Столько знаков помещается в строке кода
   MAX_WIDTH = 116
   # Чуть более длинные строки печатаются мелче
-  MAX_AUTOFIT_WIDTH = 126
+  MAX_AUTOFIT_WIDTH = 132
+  # Более длинный фрагмент может перейти на следующую страницу
+  MAX_UNBROKEN = 16
 
   def process parent, target, attrs
     doc = parent.document
@@ -22,7 +24,8 @@ class SnippetMacro < Asciidoctor::Extensions::BlockMacroProcessor
     indent = code.reject {|line| line.strip.empty? }.map {|line| line[/\A */].size }.min
     code = code.map {|line| line[indent..] || '' }
     code.each {|line| raise "#{target}: строка длиннее #{MAX_AUTOFIT_WIDTH}: #{line}" if line.size > MAX_AUTOFIT_WIDTH }
-    options = code.any? {|line| line.size > MAX_WIDTH } ? '%unbreakable%autofit' : '%unbreakable'
+    options = code.size > MAX_UNBROKEN ? '' : '%unbreakable'
+    options += '%autofit' if code.any? {|line| line.size > MAX_WIDTH }
     url = "#{doc.attr 'repository'}/blob/#{doc.attr 'source-revision'}/#{target}#L#{first}-L#{last}"
     parse_content parent, [
       ".link:++#{url}++[#{target}, строки #{first}–#{last}]",

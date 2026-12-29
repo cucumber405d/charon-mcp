@@ -1,0 +1,20 @@
+@startuml
+hide footbox
+participant "Клиент" as C
+participant "Фильтры\nбезопасности" as F
+participant "McpHttp-\nController" as H
+participant "Mcp-\nDispatcher" as D
+participant "ToolInvoker" as I
+participant "Инструмент" as T
+C -> F : POST /mcp
+F -> H : клиент известен
+H -> H : Origin, сессия,\nверсия, заголовки
+H -> D : сообщение JSON-RPC
+D -> I : tools/call
+I -> I : перехватчики,\nпроверка аргументов
+I -> T : call(input, context)
+T --> I : результат
+I --> D : CallToolResult
+D --> H : ответ JSON-RPC
+H --> C : JSON или поток событий
+@enduml

@@ -1,0 +1,168 @@
+[appendix#index-components]
+== Указатель компонентов
+
+[#tab-index-modules]
+.Модули и главы о них
+[cols="6,7,2",options="header"]
+|===
+|Модуль |Назначение |Глава
+
+|`charon-mcp-api`
+|Интерфейсы для возможностей
+|num:spi[]
+
+|`charon-mcp-core`
+|Протокол, реестры, конвейер
+|num:core[], num:pipeline[]
+
+|`charon-mcp-transport-http`
+|HTTP, сессии, потоки
+|num:transport[]
+
+|`charon-mcp-security`
+|Ключи API, OAuth, права
+|num:authentication[]
+
+|`charon-mcp-spring-boot-autoconfigure`
+|Сборка сервера из бинов
+|num:spring[]
+
+|`charon-mcp-spring-boot-starter`
+|Одна зависимость вместо нескольких
+|num:spring[]
+
+|`charon-capability-fs`
+|Файлы
+|num:files[]
+
+|`charon-capability-db`
+|База данных
+|num:db-guard[], num:db-meaning[]
+
+|`charon-capability-mail`
+|Почта
+|num:mail[]
+
+|`charon-server`
+|Приложение, промпты, контракт
+|num:contract[], num:prompts[]
+
+|`charon-e2e`
+|Сквозные тесты
+|num:tests[]
+|===
+
+[#tab-index-classes]
+.Главные классы
+[cols="6,7,2",options="header"]
+|===
+|Класс |Назначение |Глава
+
+|`ApiKeyAuthenticationFilter`
+|Вход по ключу API
+|num:authentication[]
+
+|`ApprovalInterceptor`
+|Вопрос человеку перед вызовом
+|num:approval[]
+
+|`ArchitectureTest`
+|Правила зависимостей
+|num:quality[]
+
+|`AuditInterceptor`
+|Журнал вызовов
+|num:pipeline[]
+
+|`AuthorizationServerConfiguration`
+|Встроенный сервер авторизации
+|num:authentication[]
+
+|`BusinessStep`
+|Смысл таблиц из файлов YAML
+|num:db-meaning[]
+
+|`CatalogBuilder`
+|Построение каталога базы
+|num:db-meaning[]
+
+|`CharonMcpAutoConfiguration`
+|Сборка ядра и транспорта
+|num:spring[]
+
+|`Database`, `DatabaseWriter`
+|Транзакции чтения и изменения
+|num:db-guard[]
+
+|`DocumentFetcher`
+|Загрузка описания клиента
+|num:authentication[]
+
+|`FileStore`, `FsRoot`
+|Работа с файлами и граница корня
+|num:files[]
+
+|`FsWatcher`
+|Наблюдение за файлами
+|num:files[]
+
+|`HttpContract`
+|Сверка обмена с OpenAPI
+|num:contract[]
+
+|`ImapMailboxReader`
+|Чтение почты
+|num:mail[]
+
+|`JsonSchemaGenerator`
+|Схемы аргументов и результатов
+|num:core[]
+
+|`McpDispatcher`
+|Разбор сообщения и выбор обработчика
+|num:core[]
+
+|`McpHttpController`
+|Запросы к `/mcp`
+|num:transport[]
+
+|`McpSecurityConfiguration`
+|Защита `/mcp` во всех режимах
+|num:authentication[]
+
+|`McpSession`, `SessionRegistry`
+|Сессии
+|num:transport[], num:state[]
+
+|`McpTool`, `ToolContext`
+|Интерфейс инструмента
+|num:spi[]
+
+|`ModernRequests`
+|Запросы без сессии
+|num:protocol[], num:transport[]
+
+|`ObservationInterceptor`
+|Метрики и трассировка
+|num:observability[]
+
+|`PromptLoader`, `PromptService`
+|Промпты из YAML
+|num:prompts[]
+
+|`Recipients`, `SmtpMailSender`
+|Отправка писем
+|num:mail[]
+
+|`ScopeInterceptor`
+|Проверка прав
+|num:security[], num:pipeline[]
+
+|`SqlGuard`
+|Проверка запросов SQL
+|num:db-guard[]
+
+|`ToolInvoker`, `ToolRegistry`
+|Вызов и список инструментов
+|num:core[], num:pipeline[]
+|===

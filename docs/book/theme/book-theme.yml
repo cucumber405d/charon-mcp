@@ -82,6 +82,8 @@ table:
 toc:
   font_size: 10
   line_height: 1.35
+  h1_font_style: bold
+  h1_font_size: 11.5
   h2_font_style: bold
   dot_leader:
     font_color: A9B5BA

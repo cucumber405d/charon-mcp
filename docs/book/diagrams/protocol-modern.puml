@@ -1,0 +1,13 @@
+@startuml
+hide footbox
+participant "Клиент" as C
+participant "Charon" as S
+C -> S : POST tools/call\nв _meta: ревизия, возможности клиента
+S --> C : результат, resultType: complete
+C -> S : POST subscriptions/listen
+S --> C : подтверждение: о чём сервер сообщит
+note right of S : Ответ остаётся открытым
+S --> C : resources/updated
+C -> S : закрывает соединение
+note right of S : Подписка закончена
+@enduml

@@ -1,4 +1,5 @@
-# num:идентификатор[слово]: ссылка на таблицу, рисунок или раздел словом в нужном падеже и номером.
+# num:идентификатор[слово]: ссылка на таблицу, рисунок, главу или раздел словом в нужном падеже и номером.
+# С пустыми скобками остаётся один номер.
 require 'asciidoctor/extensions'
 
 class NumberMacro < Asciidoctor::Extensions::InlineMacroProcessor
@@ -10,7 +11,8 @@ class NumberMacro < Asciidoctor::Extensions::InlineMacroProcessor
     node = parent.document.catalog[:refs][target]
     raise "num: нет цели #{target}" unless node
     number = node.context == :section ? node.sectnum('.', false) : node.number
-    create_anchor parent, "#{attrs['word']}\u00a0#{number}", type: :xref, target: "##{target}",
+    word = attrs['word'].to_s
+    create_anchor parent, (word.empty? ? number.to_s : "#{word}\u00a0#{number}"), type: :xref, target: "##{target}",
       attributes: { 'refid' => target, 'fragment' => target }
   end
 end

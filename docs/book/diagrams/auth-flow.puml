@@ -1,0 +1,16 @@
+@startuml
+hide footbox
+participant "Человек\nв браузере" as U
+participant "Клиент" as C
+participant "Charon" as S
+C -> S : POST /mcp без токена
+S --> C : 401 и адрес сведений об авторизации
+C -> S : читает сведения
+C -> U : открывает /oauth2/authorize
+U -> S : вход и согласие на права
+S --> C : код (через браузер)
+C -> S : код и секретное слово PKCE
+S --> C : токен доступа, токен обновления
+C -> S : POST /mcp с токеном
+S --> C : результат
+@enduml

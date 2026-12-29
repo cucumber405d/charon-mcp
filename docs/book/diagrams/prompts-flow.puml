@@ -1,0 +1,19 @@
+@startuml
+left to right direction
+skinparam defaultTextAlignment center
+skinparam rectangle {
+  BackgroundColor #E8F0F3
+  BorderColor #17414F
+}
+rectangle "Имя промпта\nи аргументы" as A #FFF7E0
+rectangle "Превратить\nв нужные типы" as B
+rectangle "Проверить\nпо схеме" as C
+rectangle "Добавить\nданные:\nтекст файла" as D
+rectangle "Подставить\nв шаблон" as E
+rectangle "Сообщения\nдля модели" as F #FFF7E0
+A --> B
+B --> C
+C --> D
+D --> E
+E --> F
+@enduml

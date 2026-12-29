@@ -1,0 +1,22 @@
+@startuml
+left to right direction
+skinparam defaultTextAlignment center
+skinparam rectangle {
+  BackgroundColor #E8F0F3
+  BorderColor #17414F
+}
+rectangle "Клиенты" as C #FFF7E0
+rectangle "Посредник\nHTTPS" as P
+rectangle "Charon\nпорт 8080" as S
+rectangle "Служебный порт\n8081" as M
+rectangle "Prometheus" as R #FFF7E0
+rectangle "Том\n/charon/data" as V
+rectangle "PostgreSQL" as D #FFF7E0
+rectangle "Почта" as E #FFF7E0
+C --> P : HTTPS
+P --> S : HTTP
+S --> V
+S --> D
+S --> E
+R --> M
+@enduml

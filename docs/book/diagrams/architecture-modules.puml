@@ -1,0 +1,29 @@
+@startuml
+skinparam defaultTextAlignment center
+skinparam nodesep 18
+skinparam ranksep 28
+skinparam rectangle {
+  BackgroundColor #E8F0F3
+  BorderColor #17414F
+}
+rectangle "charon-server" as server #FFF7E0
+rectangle "starter, autoconfigure" as starter
+rectangle "charon-mcp-security" as security
+rectangle "charon-mcp-transport-http" as transport
+rectangle "charon-mcp-core" as core
+rectangle "capability-fs" as fs
+rectangle "capability-db" as db
+rectangle "capability-mail" as mail
+rectangle "charon-mcp-api" as api #FFF7E0
+server --> starter
+server --> fs
+server --> db
+server --> mail
+starter --> security
+security --> transport
+transport --> core
+core --> api
+fs --> api
+db --> api
+mail --> api
+@enduml

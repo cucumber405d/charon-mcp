@@ -1,0 +1,21 @@
+@startuml
+left to right direction
+skinparam defaultTextAlignment center
+skinparam rectangle {
+  BackgroundColor #E8F0F3
+  BorderColor #17414F
+}
+rectangle "Запрос\nмодели" as A #FFF7E0
+rectangle "Проверка\nтекста" as B
+rectangle "Разбор\nв дерево" as C
+rectangle "Проверка\nкаждого узла" as D
+rectangle "Замена\nтаблиц" as E
+rectangle "Транзакция\nтолько для\nчтения" as F
+rectangle "Роль только\nдля чтения" as G
+A --> B
+B --> C
+C --> D
+D --> E
+E --> F
+F --> G
+@enduml
