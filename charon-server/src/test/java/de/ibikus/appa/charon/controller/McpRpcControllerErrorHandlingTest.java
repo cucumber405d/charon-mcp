@@ -25,6 +25,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
+import de.ibikus.appa.charon.testsupport.McpSessions;
 import de.ibikus.appa.charon.testsupport.Symlinks;
 
 /**
@@ -43,6 +44,10 @@ class McpRpcControllerErrorHandlingTest {
 
 	@Autowired
 	private MockMvc mvc;
+
+	private String session() throws Exception {
+		return McpSessions.open(mvc);
+	}
 
 	@BeforeAll
 	static void createDirectories() throws IOException {
@@ -67,7 +72,7 @@ class McpRpcControllerErrorHandlingTest {
 	}
 
 	private ResultActions rpc(String body) throws Exception {
-		return mvc.perform(post("/mcp").contentType(MediaType.APPLICATION_JSON)
+		return mvc.perform(post("/mcp").header("Mcp-Session-Id", session()).contentType(MediaType.APPLICATION_JSON)
 				.accept(MediaType.APPLICATION_JSON, MediaType.TEXT_EVENT_STREAM).content(body));
 	}
 

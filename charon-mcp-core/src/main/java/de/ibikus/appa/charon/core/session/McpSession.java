@@ -1,0 +1,138 @@
+package de.ibikus.appa.charon.core.session;
+
+import java.time.Duration;
+import java.util.ArrayDeque;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Queue;
+
+import de.ibikus.appa.charon.api.tool.LogLevel;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
+
+/**
+ * State of one client between {@code initialize} and the end of the session: running requests, log level and
+ * the messages that belong to no request. Thread-safe.
+ * <p>
+ * Such messages wait in an outbox until the client opens a stream. There is at most one stream: opening a new
+ * one ends the previous, because a message must not be sent twice and a broken connection may go unnoticed.
+ */
+public final class McpSession {
+
+	private static final int OUTBOX_LIMIT = 100;
+
+	private final String id;
+	private final String protocolVersion;
+	private final String owner;
+
+	private final Map<JsonNode, CancellationSource> running = new HashMap<>();
+	private final Queue<ObjectNode> outbox = new ArrayDeque<>();
+	private LogLevel logLevel = LogLevel.INFO;
+	private boolean initialized;
+	private boolean closed;
+	private int stream;
+
+	/** @param owner name of the authenticated caller, {@code null} without authentication */
+	McpSession(String id, String protocolVersion, String owner) {
+		this.id = id;
+		this.protocolVersion = protocolVersion;
+		this.owner = owner;
+	}
+
+	public String id() {
+		return id;
+	}
+
+	/** The revision negotiated in {@code initialize}. */
+	public String protocolVersion() {
+		return protocolVersion;
+	}
+
+	String owner() {
+		return owner;
+	}
+
+	/** The client is ready for messages that belong to no request. */
+	public synchronized void markInitialized() {
+		initialized = true;
+	}
+
+	public synchronized LogLevel logLevel() {
+		return logLevel;
+	}
+
+	public synchronized void setLogLevel(LogLevel level) {
+		logLevel = level;
+	}
+
+	/** @return empty if a request with this id is already running */
+	public synchronized Optional<CancellationSource> begin(JsonNode requestId) {
+		CancellationSource source = new CancellationSource();
+		return running.putIfAbsent(requestId, source) == null ? Optional.of(source) : Optional.empty();
+	}
+
+	public synchronized void end(JsonNode requestId) {
+		running.remove(requestId);
+	}
+
+	/** Cancels a running request; unknown ids are ignored, the request may just have finished. */
+	public void cancel(JsonNode requestId) {
+		CancellationSource source;
+		synchronized (this) {
+			source = running.get(requestId);
+		}
+		if (source != null) {
+			source.cancel();
+		}
+	}
+
+	synchronized boolean isBusy() {
+		return !running.isEmpty();
+	}
+
+	/** Queues a message that belongs to no request. A message that is already waiting is not queued again. */
+	synchronized void post(ObjectNode message) {
+		if (initialized && !closed && outbox.size() < OUTBOX_LIMIT && !outbox.contains(message)) {
+			outbox.add(message);
+			notifyAll();
+		}
+	}
+
+	/** Opens the stream for messages that belong to no request. @return its number for {@link #next} */
+	public synchronized int openStream() {
+		stream++;
+		notifyAll();
+		return stream;
+	}
+
+	/** @return {@code false} once the session is closed or another stream has replaced this one */
+	public synchronized boolean isOpen(int streamNumber) {
+		return !closed && stream == streamNumber;
+	}
+
+	/** Waits for the next message; empty after the timeout or when the stream is no longer open. */
+	public synchronized Optional<ObjectNode> next(int streamNumber, Duration timeout) throws InterruptedException {
+		long deadline = System.nanoTime() + timeout.toNanos();
+		while (isOpen(streamNumber) && outbox.isEmpty()) {
+			long millis = (deadline - System.nanoTime()) / 1_000_000;
+			if (millis <= 0) {
+				return Optional.empty();
+			}
+			wait(millis);
+		}
+		return isOpen(streamNumber) ? Optional.of(outbox.remove()) : Optional.empty();
+	}
+
+	/** Ends the stream and cancels all running requests. */
+	void close() {
+		List<CancellationSource> toCancel;
+		synchronized (this) {
+			closed = true;
+			toCancel = List.copyOf(running.values());
+			notifyAll();
+		}
+		toCancel.forEach(CancellationSource::cancel);
+	}
+}

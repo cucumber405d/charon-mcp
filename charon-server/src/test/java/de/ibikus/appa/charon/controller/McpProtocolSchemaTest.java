@@ -17,6 +17,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
+import de.ibikus.appa.charon.testsupport.McpSessions;
 import de.ibikus.appa.charon.testsupport.McpSchema;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -39,6 +40,10 @@ class McpProtocolSchemaTest {
 	@Autowired
 	private MockMvc mvc;
 
+	private String session() throws Exception {
+		return McpSessions.open(mvc);
+	}
+
 	@BeforeAll
 	static void createDirectories() throws IOException {
 		sandbox = Files.createTempDirectory("mcp-sandbox-schema-");
@@ -57,7 +62,7 @@ class McpProtocolSchemaTest {
 
 	private JsonNode rpc(String method, String params) throws Exception {
 		String body = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"" + method + "\",\"params\":" + params + "}";
-		String response = mvc.perform(post("/mcp").contentType(MediaType.APPLICATION_JSON)
+		String response = mvc.perform(post("/mcp").header("Mcp-Session-Id", session()).contentType(MediaType.APPLICATION_JSON)
 				.accept(MediaType.APPLICATION_JSON, MediaType.TEXT_EVENT_STREAM).content(body))
 				.andReturn().getResponse().getContentAsString();
 		return MAPPER.readTree(response);
@@ -73,6 +78,20 @@ class McpProtocolSchemaTest {
 	void initialize() throws Exception {
 		assertResult(rpc("initialize", "{\"protocolVersion\":\"2025-11-25\",\"capabilities\":{},"
 				+ "\"clientInfo\":{\"name\":\"test\",\"version\":\"1\"}}"), "InitializeResult");
+	}
+
+	@Test
+	void completion() throws Exception {
+		JsonNode response = rpc("completion/complete", "{\"ref\":{\"type\":\"ref/resource\",\"uri\":\"mcp://fs/{path}\"},"
+				+ "\"argument\":{\"name\":\"path\",\"value\":\"HE\"}}");
+		assertResult(response, "CompleteResult");
+		assertThat(response.at("/result/completion/values/0").asString()).isEqualTo("hello.txt");
+	}
+
+	@Test
+	void setLevel() throws Exception {
+		assertResult(rpc("logging/setLevel", "{\"level\":\"warning\"}"), "EmptyResult");
+		assertThat(rpc("logging/setLevel", "{\"level\":\"loud\"}").at("/error/code").asInt()).isEqualTo(-32602);
 	}
 
 	@Test

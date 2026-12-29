@@ -37,6 +37,7 @@
 	<modules>
 		<module>charon-mcp-api</module>
 		<module>charon-mcp-core</module>
+		<module>charon-mcp-transport-http</module>
 		<module>charon-server</module>
 	</modules>
 
@@ -67,6 +68,11 @@
 			<dependency>
 				<groupId>de.ibikus.appa.charon</groupId>
 				<artifactId>charon-mcp-core</artifactId>
+				<version>${project.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>de.ibikus.appa.charon</groupId>
+				<artifactId>charon-mcp-transport-http</artifactId>
 				<version>${project.version}</version>
 			</dependency>
 			<dependency>

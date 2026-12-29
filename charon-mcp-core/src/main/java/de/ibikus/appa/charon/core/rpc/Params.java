@@ -1,5 +1,8 @@
 package de.ibikus.appa.charon.core.rpc;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
+
 import de.ibikus.appa.charon.api.error.McpException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
@@ -28,6 +31,22 @@ public final class Params {
 			throw McpException.invalidParams("params." + name + " must be a string");
 		}
 		return value.stringValue();
+	}
+
+	/**
+	 * Reads an object whose values are strings. Numbers and booleans are accepted as well, {@code null} is left out.
+	 */
+	public static Map<String, String> strings(ObjectNode params, String name) {
+		Map<String, String> strings = new LinkedHashMap<>();
+		optionalObject(params, name).properties().forEach(entry -> {
+			if (entry.getValue().isContainer()) {
+				throw McpException.invalidParams("params." + name + "." + entry.getKey() + " must be a string");
+			}
+			if (!entry.getValue().isNull()) {
+				strings.put(entry.getKey(), entry.getValue().asString());
+			}
+		});
+		return strings;
 	}
 
 	/** @return an empty object if the parameter is missing */

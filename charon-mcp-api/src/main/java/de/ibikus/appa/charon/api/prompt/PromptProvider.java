@@ -16,4 +16,11 @@ public interface PromptProvider {
 	 * @return empty if this provider has no prompt with that name
 	 */
 	Optional<PromptResult> get(String name, Map<String, String> arguments);
+
+	/**
+	 * Registers a listener that the provider calls after its list of prompts has changed. Providers with a fixed
+	 * list ignore it.
+	 */
+	default void onChange(Runnable listener) {
+	}
 }

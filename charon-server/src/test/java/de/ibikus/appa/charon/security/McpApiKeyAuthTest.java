@@ -17,6 +17,8 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
+import de.ibikus.appa.charon.testsupport.McpSessions;
+
 /**
  * Regression test: in api-key mode the /mcp endpoint must reject requests without a valid key.
  * A catch-all security chain once matched /mcp before the MCP chains and permitted everything.
@@ -57,7 +59,7 @@ class McpApiKeyAuthTest {
 
 	@Test
 	void requestWithValidKeyIsAccepted() throws Exception {
-		mvc.perform(post("/mcp").contentType(MediaType.APPLICATION_JSON).content(TOOLS_LIST)
+		mvc.perform(post("/mcp").contentType(MediaType.APPLICATION_JSON).content(McpSessions.INITIALIZE)
 				.header("Authorization", "Bearer test-key"))
 				.andExpect(status().isOk());
 	}

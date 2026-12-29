@@ -32,7 +32,7 @@ class McpDispatcherTest {
 			}),
 			handler("broken", params -> {
 				throw new IllegalStateException("/home/secret");
-			})), MAPPER);
+			})), List.of(), MAPPER);
 
 	private interface Body {
 		Object apply(ObjectNode params);
@@ -104,7 +104,7 @@ class McpDispatcherTest {
 	void duplicateMethodStopsTheStart() {
 		McpMethodHandler handler = handler("a", params -> Map.of());
 
-		assertThatThrownBy(() -> new McpDispatcher(List.of(handler, handler), MAPPER))
+		assertThatThrownBy(() -> new McpDispatcher(List.of(handler, handler), List.of(), MAPPER))
 				.isInstanceOf(IllegalStateException.class);
 	}
 }

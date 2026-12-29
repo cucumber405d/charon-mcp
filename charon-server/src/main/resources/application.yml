@@ -1,4 +1,7 @@
 spring:
+  threads:
+    virtual:
+      enabled: true   # requests and SSE streams of /mcp block their thread
   application:
     name: charon
   autoconfigure:
@@ -25,6 +28,12 @@ mcp:
   server:
     version: '@project.version@'
     page-size: 50
+  http:
+    # Browser pages that may call /mcp (Origin header, CORS); the default is the MCP Inspector
+    allowed-origins: ${MCP_ALLOWED_ORIGINS:http://localhost:6274,http://127.0.0.1:6274}
+    session-timeout: 30m
+    max-sessions: 1000
+    keep-alive: 15s
   sandbox:
     root: ${MCP_SANDBOX_ROOT:./data/sandbox}
     max-file-size-bytes: 10485760

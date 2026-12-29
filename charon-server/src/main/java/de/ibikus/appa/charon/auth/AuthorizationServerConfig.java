@@ -5,6 +5,7 @@ import com.nimbusds.jose.jwk.RSAKey;
 import com.nimbusds.jose.jwk.source.ImmutableJWKSet;
 import com.nimbusds.jose.jwk.source.JWKSource;
 import com.nimbusds.jose.proc.SecurityContext;
+import de.ibikus.appa.charon.transport.http.HttpTransportProperties;
 import de.ibikus.appa.charon.security.McpAuthFilter;
 import de.ibikus.appa.charon.security.McpAuthProperties;
 import de.ibikus.appa.charon.security.SecurityUsersProperties;
@@ -295,12 +296,13 @@ public class AuthorizationServerConfig {
   }
 
   @Bean
-  CorsConfigurationSource corsConfigurationSource() {
+  CorsConfigurationSource corsConfigurationSource(HttpTransportProperties http) {
     CorsConfiguration cfg = new CorsConfiguration();
-    cfg.addAllowedOrigin("http://localhost:6274");
-    cfg.addAllowedOrigin("http://127.0.0.1:6274");
+    cfg.setAllowedOrigins(List.copyOf(http.allowedOrigins()));
     cfg.addAllowedMethod("*");
     cfg.addAllowedHeader("*");
+    // Browser clients must be able to read the session id of the initialize response
+    cfg.addExposedHeader("Mcp-Session-Id");
     cfg.setAllowCredentials(true);
 
     UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();

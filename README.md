@@ -16,7 +16,10 @@ platform.
 ## What it does today
 
 - MCP over JSON-RPC 2.0 at `POST /mcp`: `initialize`, `ping`, `tools/list`, `tools/call`, `resources/list`,
-  `resources/read`, `resources/templates/list`, `prompts/list`, `prompts/get`
+  `resources/read`, `resources/templates/list`, `prompts/list`, `prompts/get`, `completion/complete`,
+  `logging/setLevel`
+- Streamable HTTP with sessions, version negotiation (2025-11-25, 2025-06-18), `Origin` check; SSE for progress and log
+  messages during a call and for `prompts/list_changed`; running calls can be cancelled
 - File tools in a sandbox: `fs.read_file`, `fs.list_files`, `fs.create_file`, `fs.write_file`, `fs.delete_file`,
   `fs.list_resources`; protection against path traversal and symbolic links pointing outside, allow-list of file
   extensions, size limit
@@ -54,9 +57,7 @@ java -jar charon-server/target/charon-server-0.3.0-SNAPSHOT.jar
 ```
 
 ```bash
-curl -s -X POST http://localhost:8080/mcp \
-  -H "Content-Type: application/json" -H "Accept: application/json" \
-  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}'
+npx @modelcontextprotocol/inspector --cli http://localhost:8080/mcp --transport http --method tools/list
 ```
 
 Configuration, security modes and connecting a client: [`docs/start.md`](docs/start.md).

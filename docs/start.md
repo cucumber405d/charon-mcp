@@ -49,6 +49,7 @@ All settings are in `charon-server/src/main/resources/application.yml`; the impo
 |---|---|---|
 | `MCP_SANDBOX_ROOT` | `./data/sandbox` | Directory the file tools work in (must exist) |
 | `MCP_PROMPTS_DIR` | `./docs/prompts` | Directory with YAML prompt templates |
+| `MCP_ALLOWED_ORIGINS` | MCP Inspector on `localhost:6274` | Web pages that may call `/mcp` (comma-separated); other origins get `403` |
 | `MCP_AUTH_MODE` | `none` | `none`, `api-key` or `oauth` |
 | `MCP_API_KEY` | — | Single API key (mode `api-key`) |
 | `MCP_API_KEYS` | — | Several API keys, comma-separated (mode `api-key`) |
@@ -62,6 +63,8 @@ export MCP_SANDBOX_ROOT=D:/appa/mcp-sandbox
 export MCP_PROMPTS_DIR=D:/appa/mcp/prompts
 java -jar charon-server/target/charon-server-0.3.0-SNAPSHOT.jar
 ```
+
+Sessions end after 30 minutes without use (`mcp.http.session-timeout`); the client then gets `404` and initializes again.
 
 Which file types the file tools may touch is set in `application.yml` under `mcp.sandbox.allowed-extensions`
 (default: `txt`, `md`, `json`, `pdf`). Files with other extensions or without one are refused.
@@ -77,12 +80,15 @@ java -jar charon-server/target/charon-server-0.3.0-SNAPSHOT.jar --spring.profile
 ```bash
 echo "hello charon" > data/sandbox/hello.txt
 
-curl -s -X POST http://localhost:8080/mcp \
-  -H "Content-Type: application/json" -H "Accept: application/json" \
-  -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}'
+# Every request except initialize needs the session id from the response header
+SID=$(curl -s -D - -o /dev/null http://localhost:8080/mcp \
+  -H "Content-Type: application/json" -H "Accept: application/json, text/event-stream" \
+  -d '{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"curl","version":"1"}}}' \
+  | tr -d '\r' | awk 'tolower($1)=="mcp-session-id:" {print $2}')
 
 curl -s -X POST http://localhost:8080/mcp \
-  -H "Content-Type: application/json" -H "Accept: application/json" \
+  -H "Mcp-Session-Id: $SID" \
+  -H "Content-Type: application/json" -H "Accept: application/json, text/event-stream" \
   -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"fs.read_file","arguments":{"path":"hello.txt"}}}'
 ```
 
@@ -100,7 +106,7 @@ MCP_AUTH_MODE=api-key MCP_API_KEY=my-secret java -jar charon-server/target/charo
 curl -s -X POST http://localhost:8080/mcp \
   -H "Authorization: Bearer my-secret" \
   -H "Content-Type: application/json" -H "Accept: application/json" \
-  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}'
+  -d '{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"curl","version":"1"}}}'
 ```
 
 Without a key or with a wrong one the answer is `401`.
