@@ -42,6 +42,7 @@ platform.
   are validated before the call, results come back as `structuredContent` and text
 - Extensible through an SPI (`charon-mcp-api`): a tool, resource provider or prompt provider is a Spring bean, the
   engine registers it without changes to the server
+- HTTP contract as OpenAPI 3.1, checked against the real traffic of the tests; optional Swagger UI with the schemas of all tools
 - Cursor pagination for all list methods
 - Tool policy: allow-list; every tool declares a risk level
 - Human in the loop: a destructive tool such as `fs.delete` or `db.execute` runs only after the user of the client has

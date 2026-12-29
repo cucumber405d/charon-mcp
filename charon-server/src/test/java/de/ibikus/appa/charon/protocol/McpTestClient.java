@@ -22,6 +22,7 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
+import de.ibikus.appa.charon.testsupport.HttpContract;
 import de.ibikus.appa.charon.testsupport.McpSchema;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -29,7 +30,7 @@ import tools.jackson.databind.node.ObjectNode;
 
 /**
  * A small Streamable HTTP client that shows what is on the wire. Every message of the server is validated against the
- * official MCP schema of the revision the client speaks.
+ * official MCP schema of the revision the client speaks, every exchange against the OpenAPI contract.
  */
 final class McpTestClient {
 
@@ -103,9 +104,16 @@ final class McpTestClient {
 	}
 
 	CompletableFuture<Reply> requestAsync(int id, String method, String params) {
-		return http.sendAsync(httpRequest(id, method, params), HttpResponse.BodyHandlers.ofLines())
-				.thenApplyAsync(response -> reply(response,
-						response.body().peek(this::answerQuestion).collect(Collectors.joining("\n")), method));
+		String message = message(id, method, params);
+		return http.sendAsync(httpRequest(method, message), HttpResponse.BodyHandlers.ofLines())
+				.thenApplyAsync(response -> {
+					Reply reply = reply(response,
+							response.body().peek(this::answerQuestion).collect(Collectors.joining("\n")), method);
+					if (reply.messages().stream().anyMatch(answer -> answer.has("result"))) {
+						HttpContract.checkRequest("POST", "/mcp", MAPPER.readTree(message));
+					}
+					return reply;
+				});
 	}
 
 	private void answerQuestion(String line) {
@@ -127,30 +135,37 @@ final class McpTestClient {
 
 	/** Sends a request, waits for the first bytes of the event stream and closes the connection. */
 	void requestAndDisconnect(int id, String method, String params) throws Exception {
-		var response = http.send(httpRequest(id, method, params), HttpResponse.BodyHandlers.ofInputStream());
+		var response = http.send(httpRequest(method, message(id, method, params)),
+				HttpResponse.BodyHandlers.ofInputStream());
 		try (InputStream body = response.body()) {
 			assertThat(body.read()).isNotNegative();
 		}
 	}
 
-	private HttpRequest httpRequest(int id, String method, String params) {
+	private String message(int id, String method, String params) {
 		ObjectNode message = MAPPER.createObjectNode().put("jsonrpc", "2.0").put("id", id).put("method", method);
 		ObjectNode all = (ObjectNode) MAPPER.readTree(params);
 		message.set("params", all);
-		Map<String, String> derived = new LinkedHashMap<>();
 		if (modernRevision != null) {
 			ObjectNode meta = all.withObject("/_meta");
 			meta.put(META + "protocolVersion", modernRevision);
 			meta.set(META + "clientCapabilities", MAPPER.readTree(capabilities));
+		}
+		return message.toString();
+	}
+
+	private HttpRequest httpRequest(String method, String message) {
+		Map<String, String> derived = new LinkedHashMap<>();
+		if (modernRevision != null) {
 			derived.put("MCP-Protocol-Version", modernRevision);
 			derived.put("Mcp-Method", method);
-			String name = all.path(method.equals("resources/read") ? "uri" : "name").asString(null);
+			String name = MAPPER.readTree(message).path("params").path(method.equals("resources/read") ? "uri" : "name").asString(null);
 			if (name != null) {
 				derived.put("Mcp-Name", "=?base64?"
 						+ Base64.getEncoder().encodeToString(name.getBytes(StandardCharsets.UTF_8)) + "?=");
 			}
 		}
-		return post(message.toString(), derived);
+		return post(message, derived);
 	}
 
 	/** Sends the body as it is. */
@@ -173,7 +188,8 @@ final class McpTestClient {
 
 	/** The same for a client without session. */
 	BlockingQueue<JsonNode> listen(String filter) throws IOException, InterruptedException {
-		return collect(httpRequest(99, "subscriptions/listen", "{\"notifications\":" + filter + "}"));
+		return collect(httpRequest("subscriptions/listen",
+				message(99, "subscriptions/listen", "{\"notifications\":" + filter + "}")));
 	}
 
 	private BlockingQueue<JsonNode> collect(HttpRequest request) throws IOException, InterruptedException {
@@ -181,7 +197,8 @@ final class McpTestClient {
 		assertThat(response.statusCode()).isEqualTo(200);
 		BlockingQueue<JsonNode> received = new LinkedBlockingQueue<>();
 		Thread.ofVirtual().start(() -> response.body().filter(line -> line.startsWith("data:"))
-				.map(line -> valid(MAPPER.readTree(line.substring(5)), null)).forEach(received::add));
+				.map(line -> valid(MAPPER.readTree(line.substring(5)), null)).peek(message -> check(response, List.of(message)))
+				.forEach(received::add));
 		return received;
 	}
 
@@ -211,8 +228,14 @@ final class McpTestClient {
 		} else {
 			messages = List.of(valid(MAPPER.readTree(body), method));
 		}
+		check(response, messages);
 		return new Reply(response.statusCode(), type, response.headers().firstValue("Mcp-Session-Id").orElse(null),
 				messages);
+	}
+
+	private static void check(HttpResponse<?> response, List<JsonNode> messages) {
+		HttpContract.checkResponse(response.request().method(), "/mcp", response.statusCode(),
+				response.headers().firstValue("Content-Type").orElse(""), List.copyOf(response.headers().map().keySet()), messages);
 	}
 
 	private JsonNode valid(JsonNode message, String method) {

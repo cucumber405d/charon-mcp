@@ -187,6 +187,15 @@ curl -s -X POST http://localhost:8080/mcp \
   -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"fs.read","arguments":{"path":"sandbox/hello.txt"}}}'
 ```
 
+Or in the browser: start the server with
+
+```bash
+MCP_API_DOCS_ENABLED=true MCP_ALLOWED_ORIGINS=http://localhost:8080 java -jar charon-server/target/charon-server-0.3.0-SNAPSHOT.jar
+```
+
+and open `http://localhost:8080/swagger-ui.html`. Choose an example and enter the headers it names. The page and `/openapi.json`
+show the tools of the server to everybody who can reach it, also in the modes with a login; therefore they are off by default.
+
 More calls: [`examples/json-rpc.md`](examples/json-rpc.md).
 
 ## Security modes
