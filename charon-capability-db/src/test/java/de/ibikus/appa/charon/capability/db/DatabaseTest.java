@@ -170,7 +170,7 @@ class DatabaseTest {
 				"schema: workshop\ntables: {customer: {columns: {e_mail: {pii: true}}}}");
 		DbProperties good = server.properties(Duration.ofSeconds(5), DataSize.ofMegabytes(1));
 		try (Database broken = TestDatabase.connect(new DbProperties(true, good.url(), good.username(), good.password(),
-				good.schemas(), directory, "x", 2, 10, good.maxResultSize(), good.statementTimeout(), 1))) {
+				good.schemas(), directory, "x", 2, 10, good.maxResultSize(), good.statementTimeout(), 1, null))) {
 			assertThatThrownBy(() -> query(broken, new TestContext(), "select 1")).hasMessageContaining("catalog")
 					.hasMessageNotContaining("e_mail");
 		}
@@ -180,7 +180,7 @@ class DatabaseTest {
 	void anUnreachableDatabaseGivesAShortMessage() {
 		DbProperties good = server.properties(Duration.ofSeconds(5), DataSize.ofMegabytes(1));
 		try (Database missing = TestDatabase.connect(new DbProperties(true, "jdbc:postgresql://localhost:1/x", "somebody",
-				"secret", good.schemas(), null, "x", 2, 10, good.maxResultSize(), good.statementTimeout(), 1))) {
+				"secret", good.schemas(), null, "x", 2, 10, good.maxResultSize(), good.statementTimeout(), 1, null))) {
 			assertThatThrownBy(() -> query(missing, new TestContext(), "select 1"))
 					.hasMessage("The database is not available or could not answer");
 		}

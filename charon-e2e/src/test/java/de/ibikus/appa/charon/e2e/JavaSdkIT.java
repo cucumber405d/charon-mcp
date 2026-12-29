@@ -74,6 +74,24 @@ class JavaSdkIT {
 	}
 
 	@Test
+	void aFileIsDeletedOnlyAfterTheUserHasAgreed() throws Exception {
+		Path file = Files.writeString(directory.resolve("data/sandbox/old.txt"), "old");
+		Map<String, Object> arguments = Map.of("path", "sandbox/old.txt");
+		try (McpSyncClient client = McpClients.sdk(server, null).build()) {
+			client.initialize();
+			assertThat(McpClients.text(McpClients.call(client, "fs.delete", arguments))).contains("elicitation");
+		}
+		assertThat(file).exists();
+		try (McpSyncClient client = McpClients.approving(server).build()) {
+			client.initialize();
+			assertThat(McpClients.call(client, "fs.delete", arguments).isError()).isFalse();
+		}
+		assertThat(file).doesNotExist();
+		assertThat(server.output()).contains("approval tool=fs.delete caller=- answer=impossible",
+				"approval tool=fs.delete caller=- answer=accept");
+	}
+
+	@Test
 	void resourcesPromptsAndCompletion() {
 		try (McpSyncClient client = McpClients.sdk(server, null).build()) {
 			client.initialize();

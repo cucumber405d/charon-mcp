@@ -33,6 +33,22 @@ class DbAutoConfigurationTest {
 	}
 
 	@Test
+	void writingNeedsItsOwnSwitchRoleAndScope() {
+		var writing = runner.withPropertyValues("charon.capabilities.db.enabled=true",
+				"charon.capabilities.db.url=jdbc:postgresql://localhost:1/none", "charon.capabilities.db.username=reader",
+				"charon.capabilities.db.write.enabled=true");
+		writing.withPropertyValues("charon.capabilities.db.write.username=writer").run(context -> {
+			assertThat(context).hasNotFailed();
+			assertThat(context.getBeansOfType(McpTool.class).values())
+					.filteredOn(tool -> tool.descriptor().risk() == RiskLevel.DESTRUCTIVE).singleElement()
+					.satisfies(tool -> assertThat(tool.descriptor().requiredScopes()).containsExactly("db:write"));
+		});
+		writing.run(context -> assertThat(context).hasFailed());
+		writing.withPropertyValues("charon.capabilities.db.write.username=reader")
+				.run(context -> assertThat(context).hasFailed());
+	}
+
+	@Test
 	void otherDatabasesAreRefused() {
 		runner.withPropertyValues("charon.capabilities.db.enabled=true", "charon.capabilities.db.url=jdbc:mysql://x/y")
 				.run(context -> assertThat(context).hasFailed());

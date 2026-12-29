@@ -64,7 +64,9 @@ Testcontainers появятся вместе с Docker-образом на эт�
 1. **Протокол 2026-07-28** (готово): `server/discover`, запросы без сессий, `_meta`, проверка заголовков `Mcp-Method` и
    `Mcp-Name`, `resultType`, `ttlMs`/`cacheScope`, `subscriptions/listen`, отмена через закрытие соединения; проверка по
    `schema.json` 2026-07-28 и E2E с новым клиентом MCP Java SDK.
-2. **Подтверждения**: MRTR и `elicitation/create` для опасных инструментов, `db.execute`.
+2. **Подтверждения** (готово): MRTR и `elicitation/create` для опасных инструментов (`mcp.tools.approval`), `db.execute` с
+   отдельной ролью и scope `db:write`. `requestState` — случайный одноразовый ключ к записи в памяти сервера, а не
+   подписанные данные: одноразовость всё равно требует памяти на сервере.
 3. **Авторизация**: `iss` (RFC 9207), Client ID Metadata Documents.
 
 Отличия от раздела 2.4: отдельного интерфейса `ProtocolProfile` нет, различия держат `Era`, `ModernRequests` и

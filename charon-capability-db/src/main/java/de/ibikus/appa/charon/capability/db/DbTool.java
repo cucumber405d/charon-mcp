@@ -6,7 +6,7 @@ import de.ibikus.appa.charon.api.tool.ToolDescriptor;
 import de.ibikus.appa.charon.capability.db.catalog.Catalog;
 import de.ibikus.appa.charon.capability.db.catalog.CatalogTable;
 
-/** What all database tools have in common: they read, and need the scope {@code db:read}. */
+/** What all database tools have in common: most of them read, and need the scope {@code db:read}. */
 abstract class DbTool<I, O> implements McpTool<I, O> {
 
 	static final String READ_SCOPE = "db:read";
@@ -18,8 +18,13 @@ abstract class DbTool<I, O> implements McpTool<I, O> {
 	private final Class<O> output;
 
 	DbTool(Database database, String name, String title, String description, Class<I> input, Class<O> output) {
+		this(database, new ToolDescriptor(name, title, description, RiskLevel.READ).requiring(READ_SCOPE), input, output);
+	}
+
+	/** For a tool that does more than read. */
+	DbTool(Database database, ToolDescriptor descriptor, Class<I> input, Class<O> output) {
 		this.database = database;
-		this.descriptor = new ToolDescriptor(name, title, description, RiskLevel.READ).requiring(READ_SCOPE);
+		this.descriptor = descriptor;
 		this.input = input;
 		this.output = output;
 	}

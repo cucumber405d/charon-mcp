@@ -4,6 +4,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Duration;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Stream;
@@ -49,35 +50,40 @@ final class Database implements AutoCloseable {
 
 	private final HikariDataSource connections;
 	private final CatalogBuilder catalogs;
-	private final String timeout;
+	private final Duration timeout;
 	private final AtomicBoolean roleChecked = new AtomicBoolean();
 
 	Database(DbProperties properties, CatalogBuilder catalogs) {
 		if (properties.url() == null || !properties.url().startsWith("jdbc:postgresql:")) {
 			throw new IllegalArgumentException("charon.capabilities.db.url must start with jdbc:postgresql:");
 		}
+		this.connections = pool("charon-db", properties, properties.username(), properties.password(), true);
+		this.catalogs = catalogs;
+		this.timeout = properties.statementTimeout();
+	}
+
+	static HikariDataSource pool(String name, DbProperties properties, String username, String password,
+			boolean readOnly) {
 		HikariConfig config = new HikariConfig();
-		config.setPoolName("charon-db");
+		config.setPoolName(name);
 		config.setJdbcUrl(properties.url());
-		config.setUsername(properties.username());
-		config.setPassword(properties.password());
+		config.setUsername(username);
+		config.setPassword(password);
 		config.setMaximumPoolSize(properties.poolSize());
 		config.setMinimumIdle(0);
-		config.setReadOnly(true);
+		config.setReadOnly(readOnly);
 		config.setAutoCommit(false);
 		config.setConnectionTimeout(5_000);
 		config.setInitializationFailTimeout(-1);
 		config.addDataSourceProperty("ApplicationName", "charon");
 		config.addDataSourceProperty("maxResultBuffer", String.valueOf(properties.maxResultSize().toBytes()));
-		this.connections = new HikariDataSource(config);
-		this.catalogs = catalogs;
-		this.timeout = properties.statementTimeout().toMillis() + "ms";
+		return new HikariDataSource(config);
 	}
 
 	<T> T read(Work<T> work) {
 		try (Connection connection = connections.getConnection()) {
 			try {
-				setLimits(connection);
+				setLimits(connection, timeout);
 				checkRole(connection);
 				Catalog catalog = catalogs.current(connection);
 				return work.run(connection, catalog);
@@ -93,7 +99,7 @@ final class Database implements AutoCloseable {
 	}
 
 	/** A failure here must not hide the error of the query, for example when it has ended the connection. */
-	private static void rollback(Connection connection) {
+	static void rollback(Connection connection) {
 		try {
 			connection.rollback();
 		} catch (SQLException e) {
@@ -105,9 +111,9 @@ final class Database implements AutoCloseable {
 		return read((connection, catalog) -> catalog);
 	}
 
-	private void setLimits(Connection connection) throws SQLException {
+	static void setLimits(Connection connection, Duration timeout) throws SQLException {
 		try (PreparedStatement statement = connection.prepareStatement(LIMITS)) {
-			statement.setString(1, timeout);
+			statement.setString(1, timeout.toMillis() + "ms");
 			statement.execute();
 		}
 	}
@@ -126,13 +132,14 @@ final class Database implements AutoCloseable {
 	}
 
 	/** Only what PostgreSQL says about the statement; messages about the connection name hosts and users. */
-	private static DbException translate(SQLException e) {
+	static DbException translate(SQLException e) {
 		ServerErrorMessage server = e instanceof PSQLException error ? error.getServerErrorMessage() : null;
 		String state = e.getSQLState() == null ? "" : e.getSQLState();
 		if (state.equals("57014")) {
 			return new DbException("The query was cancelled: it took too long or the client gave up", e);
 		}
-		if (server != null && (state.startsWith("22") || state.startsWith("42") || state.startsWith("21"))) {
+		// Class 23, a violated constraint, names it; the values are in the detail, which is left out
+		if (server != null && (state.startsWith("22") || state.startsWith("23") || state.startsWith("42") || state.startsWith("21"))) {
 			String hint = server.getHint() == null ? "" : ". " + server.getHint();
 			return new DbException("The database refused the query: " + server.getMessage() + hint, e);
 		}

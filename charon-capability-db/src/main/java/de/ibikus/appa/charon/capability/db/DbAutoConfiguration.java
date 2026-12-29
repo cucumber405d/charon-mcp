@@ -102,6 +102,18 @@ public class DbAutoConfiguration {
 	}
 
 	@Bean
+	@ConditionalOnProperty(name = "charon.capabilities.db.write.enabled", havingValue = "true")
+	DatabaseWriter databaseWriter(DbProperties properties) {
+		return new DatabaseWriter(properties);
+	}
+
+	@Bean
+	@ConditionalOnProperty(name = "charon.capabilities.db.write.enabled", havingValue = "true")
+	McpTool<?, ?> dbExecute(Database database, DatabaseWriter writer) {
+		return new ExecuteTool(database, writer);
+	}
+
+	@Bean
 	McpTool<?, ?> dbExplain(Database database) {
 		return new ExplainTool(database);
 	}

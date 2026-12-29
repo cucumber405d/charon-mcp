@@ -8,7 +8,9 @@ import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
@@ -25,6 +27,8 @@ import net.sf.jsqlparser.schema.Column;
 import net.sf.jsqlparser.schema.Table;
 import net.sf.jsqlparser.statement.Statement;
 import net.sf.jsqlparser.statement.Statements;
+import net.sf.jsqlparser.statement.delete.Delete;
+import net.sf.jsqlparser.statement.insert.Insert;
 import net.sf.jsqlparser.statement.select.AllTableColumns;
 import net.sf.jsqlparser.statement.select.FromItem;
 import net.sf.jsqlparser.statement.select.Join;
@@ -33,6 +37,8 @@ import net.sf.jsqlparser.statement.select.ParenthesedSelect;
 import net.sf.jsqlparser.statement.select.PlainSelect;
 import net.sf.jsqlparser.statement.select.Select;
 import net.sf.jsqlparser.statement.select.WithItem;
+import net.sf.jsqlparser.statement.update.Update;
+import net.sf.jsqlparser.statement.update.UpdateSet;
 
 /**
  * Turns a statement of a client into one that is safe to run, or refuses it.
@@ -45,6 +51,9 @@ import net.sf.jsqlparser.statement.select.WithItem;
  * that delivers masked values. So the values cannot leave through an expression, an alias, a condition or a whole
  * row: no part of the statement ever sees them.</li>
  * </ol>
+ * {@link #checkWrite} does the same for one {@code INSERT}, {@code UPDATE} or {@code DELETE}. The changed table cannot be
+ * replaced by a subquery, so there the statement must not read its personal data at all; it may set new values.
+ * <p>
  * The database gets the statement as written by the parser, never the text of the client. {@link Database} adds a
  * read-only transaction with an empty search path: a table that this class overlooked would not be found.
  */
@@ -101,15 +110,29 @@ final class SqlGuard {
 			"jsonb_array_elements", "jsonb_array_elements_text", "jsonb_array_length", "jsonb_each", "jsonb_each_text",
 			"jsonb_extract_path_text", "jsonb_object_keys", "jsonb_typeof");
 
+	private static final Set<Class<?>> WRITES = Set.of(Insert.class, Update.class, Delete.class);
+
 	private SqlGuard() {
 	}
 
 	/** @throws SqlRefusedException if the statement is not allowed */
 	static String check(String sql, Catalog catalog) {
-		checkText(sql);
-		Select select = parse(sql);
-		new Check(catalog).run(select);
-		return select.toString();
+		Statement statement = parse(sql);
+		if (!(statement instanceof Select)) {
+			throw new SqlRefusedException("Only SELECT is allowed");
+		}
+		new Check(catalog, null).run(statement);
+		return statement.toString();
+	}
+
+	/** @throws SqlRefusedException if the statement is not allowed */
+	static String checkWrite(String sql, Catalog catalog) {
+		Statement statement = parse(sql);
+		if (!WRITES.contains(statement.getClass())) {
+			throw new SqlRefusedException("Only INSERT, UPDATE and DELETE are allowed");
+		}
+		new Check(catalog, statement).run(statement);
+		return statement.toString();
 	}
 
 	/** All rows of a table, personal data masked. */
@@ -138,7 +161,7 @@ final class SqlGuard {
 				}
 			} else if (c == '\'' || c == '"') {
 				char before = i == 0 ? ' ' : sql.charAt(i - 1);
-				if (c == '\'' && (Character.isLetterOrDigit(before) || before == '_' || before == '&')) {
+				if (before == '&' || c == '\'' && (Character.isLetterOrDigit(before) || before == '_')) {
 					throw new SqlRefusedException("Strings with a prefix such as E'…' are not allowed");
 				}
 				quote = c;
@@ -150,7 +173,8 @@ final class SqlGuard {
 		}
 	}
 
-	private static Select parse(String sql) {
+	private static Statement parse(String sql) {
+		checkText(sql);
 		Statements statements;
 		try {
 			statements = CCJSqlParserUtil.parseStatements(sql, parser -> parser.withBackslashEscapeCharacter(false)
@@ -162,11 +186,7 @@ final class SqlGuard {
 		if (statements == null || statements.size() != 1) {
 			throw new SqlRefusedException("Exactly one statement is allowed");
 		}
-		Statement statement = statements.get(0);
-		if (!(statement instanceof Select select)) {
-			throw new SqlRefusedException("Only SELECT is allowed");
-		}
-		return select;
+		return statements.get(0);
 	}
 
 	/** The name as PostgreSQL sees it: without quotes, or in lower case. */
@@ -184,14 +204,21 @@ final class SqlGuard {
 		private final Catalog catalog;
 		private final Set<Object> visited = Collections.newSetFromMap(new IdentityHashMap<>());
 		private final Set<String> commonTables = new HashSet<>();
+		/** The statement that writes, {@code null} for a query. */
+		private final Statement write;
+		/** Names that must not be read: columns with personal data of the changed table, and its rows as a whole. */
+		private final Set<String> unreadable = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+		/** Columns that get a new value. */
+		private final Set<Object> assigned = Collections.newSetFromMap(new IdentityHashMap<>());
 
-		Check(Catalog catalog) {
+		Check(Catalog catalog, Statement write) {
 			this.catalog = catalog;
+			this.write = write;
 		}
 
-		void run(Select select) {
+		void run(Statement statement) {
 			// First all names of WITH, because a table is told apart from them
-			visit(select, null, node -> {
+			visit(statement, null, node -> {
 				if (node instanceof WithItem<?> item) {
 					String name = name(item.getAlias().getName());
 					if (name.startsWith("pg_")) {
@@ -201,7 +228,8 @@ final class SqlGuard {
 				}
 			});
 			visited.clear();
-			visit(select, null, node -> {
+			visit(statement, null, node -> {
+				checkReading(node);
 				replaceTables(node);
 				checkFunction(node);
 			});
@@ -226,7 +254,8 @@ final class SqlGuard {
 			if (!isElement(value) || !visited.add(value)) {
 				return;
 			}
-			if (!ELEMENTS.contains(value.getClass().getSimpleName())) {
+			boolean writes = write != null && (value == write || parent == write && value instanceof UpdateSet);
+			if (!writes && !ELEMENTS.contains(value.getClass().getSimpleName())) {
 				throw new SqlRefusedException("Not allowed in a query: " + value.getClass().getSimpleName());
 			}
 			if (value instanceof Table && !isTablePosition(parent)) {
@@ -254,8 +283,8 @@ final class SqlGuard {
 		}
 
 		/** Below FROM, or as the qualifier of a column. */
-		private static boolean isTablePosition(Object parent) {
-			return parent instanceof PlainSelect || parent instanceof Join || parent instanceof ParenthesedFromItem
+		private boolean isTablePosition(Object parent) {
+			return parent != null && parent == write || parent instanceof PlainSelect || parent instanceof Join || parent instanceof ParenthesedFromItem
 					|| parent instanceof Column || parent instanceof AllTableColumns;
 		}
 
@@ -270,6 +299,19 @@ final class SqlGuard {
 
 		private void replaceTables(Object node) {
 			switch (node) {
+			case Insert insert -> qualify(insert.getTable());
+			case Update update -> {
+				protect(qualify(update.getTable()), update.getTable());
+				update.getUpdateSets().forEach(set -> assigned.addAll(set.getColumns()));
+				update.setFromItem(replace(update.getFromItem()));
+			}
+			case Delete delete -> {
+				if (notEmpty(delete.getUsingFromItemList()) || notEmpty(delete.getTables())
+						|| notEmpty(delete.getJoins())) {
+					throw new SqlRefusedException("USING is not allowed; use a subquery");
+				}
+				protect(qualify(delete.getTable()), delete.getTable());
+			}
 			case PlainSelect select -> {
 				if (select.getIntoTables() != null && !select.getIntoTables().isEmpty()) {
 					throw new SqlRefusedException("SELECT INTO is not allowed");
@@ -290,6 +332,40 @@ final class SqlGuard {
 			}
 		}
 
+		private static boolean notEmpty(Collection<?> values) {
+			return values != null && !values.isEmpty();
+		}
+
+		/** The changed table keeps its place and gets its schema. A name of WITH does not hide it, as in PostgreSQL. */
+		private CatalogTable qualify(Table target) {
+			CatalogTable found = find(target);
+			target.setSchemaName(quote(found.schema()));
+			target.setName(quote(found.name()));
+			return found;
+		}
+
+		private void protect(CatalogTable table, Table target) {
+			if (table.containsPii()) {
+				table.columns().stream().filter(CatalogColumn::pii).map(CatalogColumn::name).forEach(unreadable::add);
+				unreadable.add(table.name());
+				if (target.getAlias() != null) {
+					unreadable.add(name(target.getAlias().getName()));
+				}
+			}
+		}
+
+		/** Compares only the names, also in subqueries: it refuses too much rather than too little. */
+		private void checkReading(Object node) {
+			String read = switch (node) {
+			case Column column when !assigned.contains(column) -> name(column.getColumnName());
+			case AllTableColumns all -> name(all.getTable().getName());
+			default -> null;
+			};
+			if (read != null && unreadable.contains(read)) {
+				throw new SqlRefusedException("Personal data of the changed table cannot be read: " + read);
+			}
+		}
+
 		private static void dropSchema(Table qualifier) {
 			if (qualifier.getNameParts().size() > 1) {
 				qualifier.setNameParts(List.of(qualifier.getName()));
@@ -300,21 +376,26 @@ final class SqlGuard {
 			if (!(item instanceof Table table)) {
 				return item;
 			}
-			String schema = table.getSchemaName() == null ? null : name(table.getSchemaName());
-			String name = name(table.getName());
+			if (table.getSchemaName() == null && commonTables.contains(name(table.getName()))) {
+				checkPlain(table);
+				return table;
+			}
+			return new MaskedTable(find(table), table.getAlias());
+		}
+
+		private static void checkPlain(Table table) {
 			String alias = table.getAlias() == null ? "" : table.getAlias().toString();
 			if (!table.toString().equals(table.getFullyQualifiedName() + alias)) {
 				throw new SqlRefusedException("Only the name and an alias are allowed for a table: " + table);
 			}
-			if (schema == null && commonTables.contains(name)) {
-				return table;
-			}
-			if (table.getNameParts().size() > 2) {
-				throw new SqlRefusedException("Unknown table: " + table.getFullyQualifiedName());
-			}
-			CatalogTable found = catalog.find(schema, name).orElseThrow(
-					() -> new SqlRefusedException("Unknown table: " + table.getFullyQualifiedName()));
-			return new MaskedTable(found, table.getAlias());
+		}
+
+		private CatalogTable find(Table table) {
+			checkPlain(table);
+			String schema = table.getSchemaName() == null ? null : name(table.getSchemaName());
+			return Optional.of(name(table.getName())).filter(_ -> table.getNameParts().size() <= 2)
+					.flatMap(name -> catalog.find(schema, name)).orElseThrow(
+							() -> new SqlRefusedException("Unknown table: " + table.getFullyQualifiedName()));
 		}
 
 		private void checkFunction(Object node) {

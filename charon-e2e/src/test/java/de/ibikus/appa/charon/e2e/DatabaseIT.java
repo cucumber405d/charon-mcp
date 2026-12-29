@@ -47,6 +47,9 @@ class DatabaseIT {
 		server = CharonProcess.start(directory, "--charon.capabilities.db.enabled=true",
 				"--charon.capabilities.db.url=" + url.replaceFirst("\\?.*", ""),
 				"--charon.capabilities.db.password=charon-demo", "--charon.capabilities.db.schemas=workshop",
+				"--charon.capabilities.db.write.enabled=true",
+				"--charon.capabilities.db.write.username=charon_writer",
+				"--charon.capabilities.db.write.password=charon-demo",
 				"--charon.capabilities.db.catalog-directory=" + DEMO.resolve("catalog").toRealPath());
 	}
 
@@ -110,6 +113,18 @@ class DatabaseIT {
 			assertThat(McpClients.text(refused)).isEqualTo("Only SELECT is allowed");
 		}
 		assertThat(server.output()).contains("tool=db.query risk=READ").doesNotContain("example.com", "charon-demo");
+	}
+
+	@Test
+	void anApprovedStatementChangesTheData() {
+		try (McpSyncClient client = McpClients.approving(server).build()) {
+			client.initialize();
+			McpSchema.CallToolResult changed = McpClients.call(client, "db.execute", Map.of("sql",
+					"UPDATE workshop.stock SET quantity = quantity + ? WHERE product_id = 3", "parameters", List.of("5")));
+			assertThat(McpClients.text(changed)).isEqualTo("{\"changedRows\":1}");
+			assertThat(McpClients.text(McpClients.call(client, "db.query",
+					Map.of("sql", "SELECT quantity FROM workshop.stock WHERE product_id = 3")))).contains("[[5]]");
+		}
 	}
 
 	@Test

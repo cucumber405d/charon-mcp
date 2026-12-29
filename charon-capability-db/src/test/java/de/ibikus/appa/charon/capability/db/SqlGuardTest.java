@@ -135,4 +135,57 @@ class SqlGuardTest {
 	void ordinaryQueriesPass(String sql) {
 		assertThat(check(sql)).isNotBlank();
 	}
+
+	private String checkWrite(String sql) {
+		return SqlGuard.checkWrite(sql, catalog);
+	}
+
+	@Test
+	void aChangedTableGetsItsSchemaAndOthersAreMasked() {
+		assertThat(checkWrite("insert into orders (id) values (?)"))
+				.isEqualTo("INSERT INTO \"shop\".\"orders\" (id) VALUES (?)");
+		assertThat(checkWrite("insert into orders select id from customer"))
+				.isEqualTo("INSERT INTO \"shop\".\"orders\" SELECT id FROM " + MASKED + " AS \"customer\"");
+		assertThat(checkWrite("update orders o set id = c.id from customer c where c.id = o.id"))
+				.isEqualTo("UPDATE \"shop\".\"orders\" o SET id = c.id FROM " + MASKED + " c WHERE c.id = o.id");
+		assertThat(checkWrite("delete from other.orders where id in (select id from customer)")).isEqualTo(
+				"DELETE FROM \"other\".\"orders\" WHERE id IN (SELECT id FROM " + MASKED + " AS \"customer\")");
+		assertThat(checkWrite("with customer as (select 1 as id) update orders set id = 2 where id in (select id from customer)"))
+				.contains("UPDATE \"shop\".\"orders\"").doesNotContain("email");
+	}
+
+	@Test
+	void personalDataCanBeSet() {
+		assertThat(checkWrite("update customer set email = ? where id = 1"))
+				.isEqualTo("UPDATE \"shop\".\"customer\" SET email = ? WHERE id = 1");
+		assertThat(checkWrite("insert into customer (id, email) values (1, 'a@example.com')")).contains("\"customer\"");
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "update customer set id = length(email)", "update customer set id = 1 where email = 'a'",
+			"update customer set id = 1 where \"email\" like 'a%'", "update customer set email = email",
+			"update customer set id = 1 where shop.customer.email = 'a'", "update customer c set id = 1 where c.email = 'a'",
+			"update customer set id = length(to_json(customer))", "update customer c set id = length(to_json(c))",
+			"update customer c set id = (select length(to_json(c.*)))", "update customer set id = (select length(email))",
+			"update customer c set id = 1 where (c).email = 'a'", "update customer set (id, email) = (1, lower(EMAIL))",
+			"delete from customer where email = 'a'", "delete from customer where born < now()",
+			"delete from customer where exists (select 1 where email = 'a')",
+			"update customer set id = 1 where U&\"em\\0061il\" = 'a'" })
+	void personalDataOfTheChangedTableCannotBeRead(String sql) {
+		assertThatThrownBy(() -> checkWrite(sql)).isInstanceOf(SqlRefusedException.class).hasMessageMatching(".*(cannot be read|with a prefix).*");
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "select 1", "truncate orders", "drop table orders", "merge into orders using customer on true "
+			+ "when matched then delete", "delete from orders; delete from orders", "delete from unknown", "delete from pg_class",
+			"delete from orders returning *", "insert into orders values (1) returning id",
+			"insert into orders values (1) on conflict do nothing",
+			"insert into orders values (1) on conflict (id) do update set id = 2",
+			"with d as (delete from orders returning id) insert into orders select id from d",
+			"with d as (update orders set id = 1) delete from orders", "delete from orders using customer c where c.id = 1",
+			"update orders set id = pg_sleep(1)", "update orders set id = nextval('s')", "delete from a.b.orders",
+			"replace into orders values (1)", "delete from orders -- all" })
+	void onlyOneChange(String sql) {
+		assertThatThrownBy(() -> checkWrite(sql)).isInstanceOf(SqlRefusedException.class);
+	}
 }

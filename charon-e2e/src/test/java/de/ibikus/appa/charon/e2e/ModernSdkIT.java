@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -68,6 +70,23 @@ class ModernSdkIT {
 
 		McpSchema.CallToolResult outside = client.tool("fs.read").arguments(Map.of("path", "sandbox/../../x")).call();
 		assertThat(outside.isError()).isTrue();
+	}
+
+	@Test
+	void aFileIsDeletedOnlyAfterTheUserHasAgreed() throws Exception {
+		Path file = Files.writeString(directory.resolve("data/sandbox/old.txt"), "old");
+		List<String> questions = new ArrayList<>();
+		var delete = client.tool("fs.delete").arguments(Map.of("path", "sandbox/old.txt"));
+
+		assertThat(delete.formElicitation(request -> {
+			questions.add(request.message());
+			return McpSchema.ElicitResult.decline();
+		}).call().isError()).isTrue();
+		assertThat(questions).singleElement().asString().contains("fs.delete", "sandbox/old.txt");
+		assertThat(file).exists();
+
+		assertThat(delete.formElicitation(_ -> McpSchema.ElicitResult.accept(Map.of())).call().isError()).isFalse();
+		assertThat(file).doesNotExist();
 	}
 
 	@Test

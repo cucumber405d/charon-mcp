@@ -84,7 +84,8 @@ final class TestDatabase {
 
 	DbProperties properties(Duration timeout, DataSize maxResult) {
 		return new DbProperties(true, url, "charon_reader", "charon-demo", List.of("workshop"), DEMO.resolve("catalog"),
-				".*mail.*", 2, 200, maxResult, timeout, 2);
+				".*mail.*", 2, 200, maxResult, timeout, 2,
+				new DbProperties.Write(true, "charon_writer", "charon-demo", 2));
 	}
 
 	Database connect() {

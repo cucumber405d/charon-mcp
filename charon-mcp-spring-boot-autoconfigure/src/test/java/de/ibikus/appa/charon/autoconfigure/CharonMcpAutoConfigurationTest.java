@@ -84,8 +84,25 @@ class CharonMcpAutoConfigurationTest {
 			assertThat(context.getBean(ToolRegistry.class).definitions()).extracting(ToolDefinition::name)
 					.containsExactly("demo.greet");
 			assertThat(context.getBean(McpScopes.class).all()).containsExactly("demo:use", "mcp");
-			assertThat(context.getBeansOfType(ToolInterceptor.class)).containsOnlyKeys("toolAudit", "toolScopes");
+			assertThat(context.getBeansOfType(ToolInterceptor.class)).containsOnlyKeys("toolAudit", "toolScopes",
+					"toolApproval");
 			assertThat(context).doesNotHaveBean(ProtectedResourceMetadata.class);
+		});
+	}
+
+	@Test
+	void destructiveToolsNeedApprovalUnlessConfiguredOtherwise() {
+		var demo = new ToolDescriptor("demo.greet", "Greet", "Greets.", RiskLevel.READ);
+		var delete = new ToolDescriptor("demo.delete", "Delete", "Deletes.", RiskLevel.DESTRUCTIVE);
+		runner.run(context -> {
+			var approval = context.getBean(ToolPolicyProperties.class).approval();
+			assertThat(approval.requiredFor(demo)).isFalse();
+			assertThat(approval.requiredFor(delete)).isTrue();
+		});
+		runner.withPropertyValues("mcp.tools.approval.risks=", "mcp.tools.approval.tools=demo.greet").run(context -> {
+			var approval = context.getBean(ToolPolicyProperties.class).approval();
+			assertThat(approval.requiredFor(demo)).isTrue();
+			assertThat(approval.requiredFor(delete)).isFalse();
 		});
 	}
 
